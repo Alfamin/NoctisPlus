@@ -210,7 +210,7 @@ internal sealed class TelegramAccount : ITelegramSignIn, IDisposable
             {
                 // A menu Noctis could not follow waits a day; a bot or network that did not answer, ten minutes.
                 // Owner #190: a bot that asks for its channel first is checked again soon, and at once after Join.
-                var message = ex is SourceLimitException && ex.Message.Contains(BotJoin.Asks, StringComparison.Ordinal) || BotJoin.LooksLikeGate(ex.Message) ? "BOT_QUALITY_TIMEOUT: " + ex.Message
+                var message = ex is SourceLimitException && (ex.Message.Contains(BotJoin.Asks, StringComparison.Ordinal) || ex.Message.Contains(BotCheck.Marker, StringComparison.Ordinal)) || BotJoin.LooksLikeGate(ex.Message) ? "BOT_QUALITY_TIMEOUT: " + ex.Message
                     : ex is BotAnswerException || ex.Message.StartsWith("BOT_QUALITY_", StringComparison.Ordinal) ? ex.Message
                     : ex is TimeoutException or RpcException or IOException or System.Net.Sockets.SocketException
                         ? "BOT_QUALITY_TIMEOUT: " + provider + " did not answer: " + ex.Message
@@ -329,6 +329,22 @@ internal sealed class TelegramAccount : ITelegramSignIn, IDisposable
     /// Owner #190 (live 2026-10-28): a bot that answered "join our channel first" during a download gets its channel
     /// joined at once, so the user never has to find a button. False when there was nothing left to join.
     /// </summary>
+    /// <summary>Owner #313: presses the button of a "are you a robot?" the user just confirmed. Only ever called from
+    /// that tap.</summary>
+    internal async Task ConfirmBotCheckAsync(BotCheckRequest check, CancellationToken ct)
+    {
+        var client = await ConnectAsync(ct).ConfigureAwait(false);
+        var bot = await BotAsync(client, check.Bot, ct).ConfigureAwait(false);
+        if (check.Data is not { } data)
+        {
+            await client.SendMessageAsync(bot, check.Button).WaitAsync(TimeSpan.FromSeconds(25), ct).ConfigureAwait(false);
+            return;
+        }
+        try { await client.Messages_GetBotCallbackAnswer(bot, check.MessageId, data).WaitAsync(TimeSpan.FromSeconds(25), ct).ConfigureAwait(false); }
+        // The bot took the press and never acknowledged it (some do): it has it.
+        catch (RpcException ex) when (ex.Message == "BOT_RESPONSE_TIMEOUT") { }
+    }
+
     public async Task<bool> JoinGateAsync(string bot, string provider, IReadOnlyList<string> links, CancellationToken ct)
     {
         var client = await ConnectAsync(ct).ConfigureAwait(false);

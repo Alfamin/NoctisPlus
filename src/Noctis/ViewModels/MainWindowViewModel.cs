@@ -144,6 +144,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private string _pluginNotice = string.Empty;
     public RecommendationNoticeViewModel RecommendationNotice { get; } = new();
 
+    /// <summary>Owner #313: a music bot's "are you a robot?", answered by the user's tap.</summary>
+    public FreeMusicFinder.BotCheckNotice BotCheckCard { get; } = new(
+        (check, ct) => FreeMusicFinder.FreeMusicPlugin.Current is { } finder
+            ? finder.ConfirmBotCheckAsync(check, ct)
+            : Task.FromException(new InvalidOperationException("Music Finder is off")),
+        action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
+
     /// <summary>Word timing's compact status pill (icon + a few words); null hides it.</summary>
     [ObservableProperty] private Features.WordLyrics.TimingPill? _wordTimingPill;
     private Features.WordLyrics.WordLyricsService? _wordTiming;

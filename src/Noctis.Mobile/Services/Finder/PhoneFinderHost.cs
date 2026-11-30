@@ -20,6 +20,9 @@ internal sealed class PhoneFinderHost : IDisposable
 
     private readonly PhoneBotJoin _botJoin;
 
+    /// <summary>Owner #313: a music bot's "are you a robot?", answered by the user's tap.</summary>
+    public BotCheckNotice BotCheckCard { get; }
+
     /// <summary>Owner #314: said only when a bot's channel could not be joined for the user.</summary>
     public Action<string> Notify { get; set; } = _ => { };
 
@@ -44,6 +47,7 @@ internal sealed class PhoneFinderHost : IDisposable
             log, defaultsPath, completeFilesOnly: false, profileData: playlists.Persistence.DataDirectory, lastFmUser: () => LastFmUser(), playNeverSaves: true);
         SignIn = new PhoneTelegramSignIn(Session);
         _botJoin = new PhoneBotJoin(Session.JoinBotChannelAsync, log, text => Notify(text));
+        BotCheckCard = new BotCheckNotice(Session.ConfirmBotCheckAsync, action => _ = onUi(() => { action(); return Task.CompletedTask; }));
         // Owner #309: played-only songs live in the private stream cache; only the PC cleaned it, so on the phone it never shrank.
         _ = Task.Run(() => Session.CleanStreamCache());
         Session.Downloads.Changed += OnDownloadChanged;
@@ -86,6 +90,7 @@ internal sealed class PhoneFinderHost : IDisposable
     {
         Session.Downloads.Changed -= OnDownloadChanged;
         _botJoin.Dispose();
+        BotCheckCard.Dispose();
         Session.Dispose();
     }
 }

@@ -159,6 +159,9 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasNotice))]
     private string _notice = string.Empty;
 
+    /// <summary>Owner #313: the Music Finder's robot-check card; null without a Music Finder.</summary>
+    [ObservableProperty] private FreeMusicFinder.BotCheckNotice? _botCheckCard;
+
     public bool HasNotice => Notice.Length > 0;
 
     public void DismissNotice() => Notice = string.Empty;

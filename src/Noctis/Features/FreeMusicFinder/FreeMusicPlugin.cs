@@ -371,6 +371,14 @@ public sealed class FreeMusicPlugin : INoctisPlugin
         catch (Exception ex) { Announce("Playlist metadata proxy: " + ex.Message); }
     }
 
+    /// <summary>Owner #313: the user tapped Confirm on the bot's robot check.</summary>
+    internal async Task ConfirmBotCheckAsync(BotCheckRequest check, CancellationToken ct)
+    {
+        if (_telegram is not { } account) throw new InvalidOperationException("Telegram is not connected");
+        await account.ConfirmBotCheckAsync(check, ct);
+        _bot?.Unblock(check.Provider);
+    }
+
     // Owner #190: said once per bot each run; the Join press is in the Telegram account window.
     private readonly HashSet<string> _joinAnnounced = new(StringComparer.Ordinal);
     // Owner #190 (live): the app joins the channel itself; a bot is tried at most every ten minutes.

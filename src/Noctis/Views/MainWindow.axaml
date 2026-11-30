@@ -2062,6 +2062,24 @@
                 Content="Offline" ToolTip.Tip="Go online" AutomationProperties.Name="Offline mode · go online"
                 Background="{DynamicResource IslandBackground}" Foreground="{DynamicResource IslandForeground}"
                 BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="999" Padding="12,7"/>
+        <!-- Owner #313: the Load bot's "are you a robot?": its words, and the user's tap. -->
+        <Border IsVisible="{Binding BotCheckCard.IsShown}" HorizontalAlignment="Center"
+                Background="{DynamicResource IslandBackground}" BorderBrush="#22FFFFFF" BorderThickness="1"
+                CornerRadius="18" Padding="16,9" MaxWidth="560">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Spacing="1" VerticalAlignment="Center" MaxWidth="360">
+                    <TextBlock Text="{Binding BotCheckCard.Title}" FontSize="11" Opacity="0.6"
+                               Foreground="{DynamicResource IslandForeground}" />
+                    <TextBlock Text="{Binding BotCheckCard.Question}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3"
+                               Foreground="{DynamicResource IslandForeground}" />
+                    <TextBlock Text="Didn't send, try again" FontSize="11" Foreground="#FFB454" IsVisible="{Binding BotCheckCard.Failed}" />
+                </StackPanel>
+                <Button Content="Confirm" Command="{Binding BotCheckCard.Confirm}" IsEnabled="{Binding !BotCheckCard.IsBusy}"
+                        Classes="text-link" Focusable="False" AutomationProperties.Name="Confirm the bot's robot check" />
+                <Button Content="✕" Command="{Binding BotCheckCard.Dismiss}" Classes="text-link" Focusable="False"
+                        AutomationProperties.Name="Close the bot's robot check" />
+            </StackPanel>
+        </Border>
         <Border IsVisible="{Binding RecommendationNotice.IsShown}" HorizontalAlignment="Center"
                 Background="{DynamicResource IslandBackground}" BorderBrush="#22FFFFFF" BorderThickness="1"
                 CornerRadius="999" Padding="16,9" MaxWidth="560">

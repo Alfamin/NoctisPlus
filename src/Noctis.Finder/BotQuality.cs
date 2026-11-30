@@ -246,6 +246,7 @@ internal sealed class TelegramQualityConversation(Client client, User user, stri
             // A song arriving for a transfer under way (they no longer wait for menu changes) is never a menu.
             foreach (var message in history.Messages.OfType<Message>().Where(m => !m.flags.HasFlag(Message.Flags.out_) && m.media is not MessageMediaDocument && (m.id > after || m.id == previous?.Id)).OrderByDescending(m => m.id))
             {
+                if (BotCheck.Read(provider, user.MainUsername ?? provider, message) is { } robot) throw BotCheck.Ask(robot);
                 if (BotLimits.Read(provider, message.message ?? "", DateTimeOffset.UtcNow) is { } limited) throw limited;
                 if (BotJoin.Links(message, user.MainUsername ?? "") is { Count: > 0 } channels) throw BotJoin.Gate(provider, user.MainUsername ?? provider, channels);
                 var reply = Read(message);

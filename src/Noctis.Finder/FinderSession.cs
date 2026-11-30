@@ -114,6 +114,13 @@ internal sealed class FinderSession : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _log("stream cache clean-up failed: " + ex.Message); return 0; }
     }
 
+    /// <summary>Owner #313: the user confirmed the bot's robot check; the bot is asked again at once.</summary>
+    internal async Task ConfirmBotCheckAsync(BotCheckRequest check, CancellationToken ct)
+    {
+        await Telegram.ConfirmBotCheckAsync(check, ct).ConfigureAwait(false);
+        _sources.Unblock(check.Provider);
+    }
+
     /// <summary>Owner #314: a bot that answered "join our channel first" gets its channel joined, and is asked again
     /// at once. False when nothing was joined. The phone's; the computer's plugin does the same itself (#190).</summary>
     public async Task<bool> JoinBotChannelAsync(string bot, string provider, IReadOnlyList<string> links, CancellationToken ct)

@@ -518,6 +518,8 @@ internal sealed class DeezLoadSource : IRacingMusicSource, IQualityMusicSource
             {
                 if (BotText.QueuePosition(m.message) is { } position)
                     throw new SourceLimitException(Id, $"DeezLoad queue · #{position}", DateTimeOffset.UtcNow.AddMinutes(10));
+                // Owner #313: "are you a robot?" is the user's to answer, on a card inside Noctis.
+                if(BotCheck.Read(Id,Bot,m) is {} robot) throw BotCheck.Ask(robot);
                 if(BotLimits.Read(Id,m.message??"",DateTimeOffset.UtcNow) is {} limited) throw limited;
                 if(BotJoin.Links(m,Bot) is {Count:>0} channels) throw BotJoin.Gate(Id,Bot,channels);
                 // Joined in Telegram itself: the bot greets this first message instead of answering it.
