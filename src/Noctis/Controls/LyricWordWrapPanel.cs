@@ -15,6 +15,10 @@ public sealed class LyricWordWrapPanel : LyricWrapPanel
     public static readonly StyledProperty<LyricLine?> LineProperty = AvaloniaProperty.Register<LyricWordWrapPanel, LyricLine?>(nameof(Line));
     public LyricLine? Line { get => GetValue(LineProperty); set => SetValue(LineProperty, value); }
 
+    protected override bool ReadsRightToLeft => MotionWordCell.GetRightToLeftEnabled(this)
+        ? Script.FlowsRightToLeft(Line?.Text, MotionWordCell.GetRightToLeftSong(this))
+        : RightToLeft;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -25,7 +29,7 @@ public sealed class LyricWordWrapPanel : LyricWrapPanel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var result = base.ArrangeOverride(finalSize);
-        if (!RightToLeft || !MotionWordCell.GetRightToLeftEnabled(this)) return result;
+        if (!MotionWordCell.GetRightToLeftEnabled(this) || !ReadsRightToLeft) return result;
         // No per-frame work: only wrapping/resizing or a change of settings reaches here.
         var rows = Children.Where(c => c.IsVisible).GroupBy(c => Math.Round(c.Bounds.Y, 1));
         foreach (var row in rows)

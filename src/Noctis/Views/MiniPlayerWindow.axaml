@@ -49,6 +49,7 @@
         <conv:PreBlurredArtworkConverter x:Key="PreBlurArt"/>
         <conv:PlusSweepForegroundConverter x:Key="ProgressToSweepFg"/>
         <conv:WordFlowDirectionConverter x:Key="WordFlow"/>
+        <conv:NativeLyricAlignmentConverter x:Key="NativeVoiceAlign"/>
         <conv:PlusEmphasisGlowConverter x:Key="EmphasisGlow"/>
         <conv:EmphasisGlowBlurConverter x:Key="EmphasisGlowBlur"/>
         <conv:WordOverflowPaddingConverter x:Key="WordOverflowPad"/>
@@ -1594,8 +1595,11 @@
                                                 CommandParameter="{Binding}"
                                                 Effect="{Binding BlurRadius, Converter={StaticResource BlurToEffect}}">
                                                 <Button.HorizontalAlignment>
-                                                    <MultiBinding Converter="{StaticResource LyricLineAlign}">
+                                                    <MultiBinding Converter="{StaticResource NativeVoiceAlign}">
                                                         <Binding Path="Voice"/>
+                                                        <Binding Path="Text"/>
+                                                        <Binding Path="$self.(controls:MotionWordCell.RightToLeftEnabled)"/>
+                                                        <Binding Path="$self.(controls:MotionWordCell.RightToLeftSong)"/>
                                                         <Binding Path="IsRightToLeft"/>
                                                     </MultiBinding>
                                                 </Button.HorizontalAlignment>

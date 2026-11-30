@@ -19,6 +19,9 @@ public class LyricWrapPanel : WrapPanel
 
     public bool RightToLeft { get => GetValue(RightToLeftProperty); set => SetValue(RightToLeftProperty, value); }
 
+    /// <summary>The direction the rows are placed in (Noctis Plus's word panel decides it by Lyric Motion's rules).</summary>
+    protected virtual bool ReadsRightToLeft => RightToLeft;
+
     // Avalonia's WrapPanel is horizontal-first; the type key keeps its styles.
     protected override Type StyleKeyOverride => typeof(WrapPanel);
 
@@ -64,7 +67,7 @@ public class LyricWrapPanel : WrapPanel
             (lastLeft, lastRight) = (l + m.Left, r + m.Left);
             k++;
         }
-        LyricRowPlacement.Place(widths, firstLeft, firstRight, lastLeft, lastRight, available, ItemsAlignment, RightToLeft, dpi, xs);
+        LyricRowPlacement.Place(widths, firstLeft, firstRight, lastLeft, lastRight, available, ItemsAlignment, ReadsRightToLeft, dpi, xs);
         k = 0;
         for (var i = start; i < end; i++)
         {

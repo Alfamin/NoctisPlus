@@ -746,7 +746,7 @@ public class MobileSettingsTests
             // Downloads away, Hidden, Artist Separators, Genre Separators and Scan Library, 5 Listening with ReplayGain, Played Songs in Queue and Keep Shuffle On, 3 Help, 2 About), 1 between two folders, none on Accent,
             // 1 between the Player Bar's two switches, 3 in Lyrics (two between its three switches,
             // one between its two sliders): none above a list's first row.
-            Assert.Equal(32, lines.Count); // upstream 31 + the Plus rows (Telegram, Offline)
+            Assert.Equal(32, lines.Count); // upstream 31 + the one extra Plus line
             Assert.All(lines, line =>
             {
                 var card = line.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("group-card"));
