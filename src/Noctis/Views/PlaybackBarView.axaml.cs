@@ -1795,8 +1795,6 @@ public partial class PlaybackBarView : UserControl
             var buttons = OptionalButtons().Count(e => e.Wanted(vm) && !_squeezed.ContainsKey(e.Button))
                         + (vm.IslandShowQuickPlaylist ? 1 : 0) // GitHub #186
                         + (vm.IslandShowTrash ? 1 : 0)
-                        + (vm.IslandChaptersButtonVisible ? 1 : 0) // Discord: audiobook chapters
-                        + (vm.IslandStopButtonVisible ? 1 : 0) // Discord: Stop after Play/Pause
                         // GitHub #183: Lyrics is a stock button; hidden, it hands its 36px back.
                         - (vm.IslandLyricsButtonVisible ? 0 : 1);
             return buttons * ExtraTransportButtonWidth + (vm.IslandShowTime ? IslandTimeWidth : 0) + AddButtonWidth(vm);
