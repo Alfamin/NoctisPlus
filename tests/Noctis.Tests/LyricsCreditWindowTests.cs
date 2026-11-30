@@ -75,18 +75,18 @@ public class LyricsCreditWindowTests : IDisposable
         Assert.True(rig.Vm.IsNoLyricsCentered);
         Assert.Equal(rig.Vm.SearchFailedMessage, rig.Vm.NoLyricsStatus);   // why there are none, under the player
 
-        // The next song has none on disk either: the page stays centred while it searches, and says so.
+        // Owner #317: the next song starts split (cover on the left) while it searches.
         var answer = new TaskCompletionSource<LrcLibResult?>();
         rig.LrcLib.GetImpl = () => answer.Task;
         rig.Player.CurrentTrack = NewTrack();
         rig.Vm.EnsureLyricsForCurrentTrack();
         await PumpUntilAsync(() => rig.Vm.IsSearching);
-        Assert.True(rig.Vm.IsNoLyricsCentered);
+        Assert.False(rig.Vm.IsNoLyricsCentered);
         Assert.Equal(Localization.Loc.T("Lyrics.SearchingLyrics"), rig.Vm.NoLyricsStatus);
 
         answer.SetResult(new LrcLibResult { TrackName = "Test Song", ArtistName = "Test Artist", Duration = 200, SyncedLyrics = "[00:01.00]found", PlainLyrics = "found" });
-        await PumpUntilAsync(() => !rig.Vm.IsNoLyricsCentered);
-        Assert.False(rig.Vm.IsNoLyricsCentered);   // lines arrived: back to the split page (the view slides it)
+        await PumpUntilAsync(() => rig.Vm.LyricLines.Count > 0);
+        Assert.False(rig.Vm.IsNoLyricsCentered);   // lines arrived: still split, no slide
     }
 
     [AvaloniaFact]

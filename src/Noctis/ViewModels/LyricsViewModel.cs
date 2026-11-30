@@ -639,11 +639,16 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         if (_holdNoLyricsCentered) return;
         if (!_player.LyricsCenterWhenNoLyrics || _player.CurrentTrack == null)
             IsNoLyricsCentered = false;
-        else if (ShowSearchButton || IsMarkedNoLyrics)
+        else if (IsMarkedNoLyrics)
             IsNoLyricsCentered = true;
         else if (LyricLines.Count > 0 || UnsyncedLines.Count > 0)
             IsNoLyricsCentered = false;
-        // Otherwise still loading: hold.
+        // Owner #317: word timing queued, running or waiting for the download may still bring lyrics.
+        else if (HasPendingWordTiming)
+            IsNoLyricsCentered = false;
+        else if (ShowSearchButton && !IsSearching)
+            IsNoLyricsCentered = true;
+        // Otherwise still looking: hold (a new song starts split, LoadLyricsForTrack).
     }
 
     /// <summary>Status text for save operation feedback.</summary>
@@ -3648,6 +3653,8 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         DebugLogger.Info(DebugLogger.Category.Lyrics, "LoadLyricsForTrack", $"title={track.Title}, id={track.Id}");
         // A model sync for another song stops; one for this song (a reload) may still land.
         ResetLrcRedSync(cancel: _lrcRedSyncTrackId is { } syncing && syncing != track.Id);
+        // Owner #317: a new song always starts split (cover on the left); only an empty-handed search centres it.
+        if (!inPlace && _currentTrack?.Id != track.Id) IsNoLyricsCentered = false;
         _currentTrack = track;
         _currentOnlineResult = null;
         _alternateOnlineResult = null;
@@ -4543,6 +4550,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(OnlineTimingHint));
         OnPropertyChanged(nameof(LyricsEmptyStatus));
         OnPropertyChanged(nameof(NoLyricsStatus));
+        UpdateNoLyricsCentered();
         OnPropertyChanged(nameof(CanStartWordTiming));
         OnPropertyChanged(nameof(CanTimeCurrentWords));
         OpenWordTimingCommand.NotifyCanExecuteChanged();
@@ -4624,6 +4632,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     }
     partial void OnIsSearchingChanged(bool value)
     {
+        UpdateNoLyricsCentered();
         OnPropertyChanged(nameof(ShareAvailable));
         OnPropertyChanged(nameof(NoLyricsSearchTip));
         OnPropertyChanged(nameof(NoLyricsStatus));

@@ -264,20 +264,20 @@ public class LyricsNoLyricsCenterTests : IDisposable
         await OpenAsync(rig, NewTrack());
         Assert.True(rig.Vm.IsNoLyricsCentered);
 
-        // Another song with no lyrics: stays centred the whole way, no bounce.
+        // Owner #317: another song starts split (cover on the left) and centres once it is known to have none.
         await OpenAsync(rig, NewTrack());
         Assert.True(rig.Vm.IsNoLyricsCentered);
-        Assert.Equal(new[] { true }, rig.History);
+        Assert.Equal(new[] { true, false, true }, rig.History);
 
         // A song with lyrics: back to split once they are in.
         await OpenAsync(rig, NewTrack(Lrc));
         Assert.False(rig.Vm.IsNoLyricsCentered);
-        Assert.Equal(new[] { true, false }, rig.History);
+        Assert.Equal(new[] { true, false, true, false }, rig.History);
 
         // And from lyrics to none: split while loading, centred once known.
         await OpenAsync(rig, NewTrack());
         Assert.True(rig.Vm.IsNoLyricsCentered);
-        Assert.Equal(new[] { true, false, true }, rig.History);
+        Assert.Equal(new[] { true, false, true, false, true }, rig.History);
     }
 
     [AvaloniaFact]
