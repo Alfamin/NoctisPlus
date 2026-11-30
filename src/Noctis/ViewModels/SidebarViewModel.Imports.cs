@@ -27,7 +27,9 @@ public partial class SidebarViewModel
         {
             var imported = StartsWith(oldIds, expected) ? expected
                 : remappedExpected is not null && StartsWith(oldIds, remappedExpected) ? remappedExpected : null;
-            if (playlist.Description != description || imported is null)
+            // With nothing expected, anything "starts with" it: only songs the import is not itself about to write count
+            // as added by hand.
+            if (playlist.Description != description || imported is null || imported.Count == 0 && oldIds.Any(tracks.Contains))
                 throw new InvalidOperationException("PLAYLIST_EDITED: You changed this playlist or its order. Automatic filling stopped to preserve your edits.");
             kept = oldIds.Skip(imported.Count).Where(extra => !tracks.Contains(extra)).ToList();
         }
