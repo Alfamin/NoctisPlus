@@ -40,8 +40,8 @@ public sealed partial class SidebarPageOption : ObservableObject
 
 public partial class SettingsViewModel
 {
-    /// <summary>Every sidebar page in the user's order (Settings › General › Sidebar).</summary>
-    /// <summary>Filled by the settings load (and Reset).</summary>
+    /// <summary>Every sidebar page in the user's order (Settings › General › Sidebar).
+    /// Filled by the settings load (and Reset).</summary>
     public ObservableCollection<SidebarPageOption> SidebarPages { get; } = new();
 
     /// <summary>Which pages exist right now, mirrored from the sidebar. Starts like the rail:
@@ -144,6 +144,7 @@ public partial class SettingsViewModel
     private void LoadSidebarLayout(AppSettings settings)
     {
         var hidden = new HashSet<string>(settings.SidebarHiddenPages ?? new());
+        if (!settings.SidebarGenresDefaultApplied) hidden.Add("genres");
         SidebarPages.Clear();
         foreach (var key in SidebarViewModel.MergePageOrder(settings.SidebarPageOrder))
         {
@@ -168,6 +169,7 @@ public partial class SettingsViewModel
         var order = SidebarPageOrderKeys;
         _settings.SidebarPageOrder = order.SequenceEqual(SidebarViewModel.DefaultPageOrder) ? new() : order.ToList();
         _settings.SidebarHiddenPages = SidebarHiddenPageKeys.ToList();
+        _settings.SidebarGenresDefaultApplied = true;
         _settings.StartPage = StartPage;
     }
 

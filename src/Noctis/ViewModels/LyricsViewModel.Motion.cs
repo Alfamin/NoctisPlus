@@ -28,6 +28,7 @@ public partial class LyricsViewModel
     private void OnPlayerSeekedForLyrics(object? sender, TimeSpan position)
     {
         IsAutoFollowPaused = false;
+        _windowHeldUntil = 0;
         ResetNativeMotion();
     }
 }

@@ -69,6 +69,9 @@ public enum NoctisErrorKind
     /// <summary>QR sign-in: the code is not (or no longer) valid — expired, already used, or
     /// replaced by a newer one. The server does not say which.</summary>
     PairingExpired,
+    /// <summary>The remote: the computer has no player to control (the headless server), or this
+    /// phone is signed in to an account other than its main one.</summary>
+    RemoteNotAllowed,
 }
 
 public sealed class NoctisServerException(NoctisErrorKind kind, string message, Exception? inner = null)

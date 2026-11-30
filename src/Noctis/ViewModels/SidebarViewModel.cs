@@ -50,13 +50,14 @@ public partial class SidebarViewModel : ViewModelBase
     /// </summary>
     public ObservableCollection<PlaylistNavItem> SidebarRows { get; } = new();
 
-    /// <summary>Main navigation items (Home, Songs, Albums, Artists, Folders, Playlists, Visualizer, Settings).</summary>
+    /// <summary>Main navigation items (Home, Songs, Albums, Artists, Genres, Folders, Playlists, Visualizer, Settings).</summary>
     public ObservableCollection<NavItem> NavItems { get; } = new()
     {
         new NavItem { Key = "home", Label = Loc.T("Nav.Home"), IconGlyph = "HomeIcon" },
         new NavItem { Key = "songs", Label = Loc.T("Nav.Songs"), IconGlyph = "SongsIcon" },
         new NavItem { Key = "albums", Label = Loc.T("Nav.Albums"), IconGlyph = "AlbumsIcon" },
         new NavItem { Key = "artists", Label = Loc.T("Nav.Artists"), IconGlyph = "ArtistsIcon" },
+        new NavItem { Key = "genres", Label = Loc.T("Nav.Genres"), IconGlyph = "TagIcon" },
         new NavItem { Key = "folders", Label = Loc.T("Nav.Folders"), IconGlyph = "FoldersIcon" },
         new NavItem { Key = "playlists", Label = Loc.T("Nav.Playlists"), IconGlyph = "PlaylistsIcon" },
         new NavItem { Key = "visualizer", Label = Loc.T("Nav.Visualizer"), IconGlyph = "SidebarVisualizerIcon" },
@@ -74,7 +75,7 @@ public partial class SidebarViewModel : ViewModelBase
     public static string LabelKey(string navKey) => navKey switch
     {
         "home" => "Nav.Home", "songs" => "Nav.Songs", "albums" => "Nav.Albums", "artists" => "Nav.Artists",
-        "folders" => "Nav.Folders", "playlists" => "Nav.Playlists", "visualizer" => "Nav.Visualizer", "lyricsstudio" => "Nav.LyricsStudio",
+        "genres" => "Nav.Genres", "folders" => "Nav.Folders", "playlists" => "Nav.Playlists", "visualizer" => "Nav.Visualizer", "lyricsstudio" => "Nav.LyricsStudio",
         "settings" => "Nav.Settings", "favorites" => "Nav.Favorites", "server" => "Nav.Server", "cd" => "Nav.AudioCd",
         "inbox" => "Nav.Inbox",
         _ => navKey,
@@ -1092,7 +1093,9 @@ public partial class SidebarViewModel : ViewModelBase
     /// Points playlist entries at the new ids of moved tracks (a track's id is derived
     /// from its path, so Organize Files changes it). Rewrites the live playlists in place
     /// and persists them: remapping a separate copy of playlists.json left these stale,
-    /// and the next playlist save wrote the old ids back over the remap.
+    /// and the next playlist save wrote the old ids back over the remap. An entry whose new
+    /// id the playlist already listed is dropped instead (a deleted duplicate whose kept copy
+    /// is in the same playlist): rewritten, the song showed twice; left, a dead id stayed.
     /// </summary>
     public async Task ApplyTrackIdRemapAsync(IReadOnlyDictionary<Guid, Guid> remap)
     {
@@ -1102,11 +1105,13 @@ public partial class SidebarViewModel : ViewModelBase
         foreach (var pl in Playlists)
         {
             var changed = false;
-            for (var i = 0; i < pl.TrackIds.Count; i++)
+            var held = new HashSet<Guid>(pl.TrackIds.Where(id => !remap.ContainsKey(id)));
+            for (var i = pl.TrackIds.Count - 1; i >= 0; i--)
             {
                 if (remap.TryGetValue(pl.TrackIds[i], out var newId))
                 {
-                    pl.TrackIds[i] = newId;
+                    if (held.Contains(newId)) pl.TrackIds.RemoveAt(i);
+                    else pl.TrackIds[i] = newId;
                     changed = true;
                 }
             }

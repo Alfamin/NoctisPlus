@@ -181,7 +181,9 @@ internal class Program
             Noctis.Helpers.UiScale.SetFactor(Noctis.Models.AppSettings.SnapUiScale(
                 PersistenceService.ReadIntSettingAtLaunch(AppPaths.DataRoot,
                     nameof(Noctis.Models.AppSettings.UiScalePercent), 100)) / 100.0);
-                _ = Task.Run(() =>
+                // App waits on this task before it builds the main window (AudioWarmupGate), with a
+                // starting window up meanwhile when it runs long (plugins cache rebuild after an update).
+                App.AudioWarmup = Task.Run(() =>
                 {
                     try { provider.GetRequiredService<IAudioPlayer>(); }
                     catch { /* a broken libvlc install surfaces the same error on the UI-thread resolve */ }
@@ -210,6 +212,10 @@ internal class Program
 
             // Launch the Avalonia application
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+
+            // The main window build failed after the starting window showed: report it like
+            // a build that throws inside the lifetime start (the catch below).
+            App.StartupFailure?.Throw();
 
             // Cleanup
             provider.Dispose();
@@ -530,6 +536,9 @@ internal class Program
         // GitHub #177: Home's Last.fm mixes and Discover (read-only account charts, cached 12 h).
         services.AddSingleton(sp => new LastFmTasteService(sp.GetRequiredService<HttpClient>(),
             Path.Combine(AppPaths.DataRoot, "cache", "lastfm_taste.json")));
+        // GitHub #222: Statistics with Last.fm as its source (read-only account charts, cached 1 h).
+        services.AddSingleton(sp => new LastFmStatsService(sp.GetRequiredService<HttpClient>(),
+            Path.Combine(AppPaths.DataRoot, "cache", "lastfm_stats.json")));
         services.AddSingleton<IListenBrainzService, ListenBrainzService>();
         services.AddSingleton<ArtistImageService>();
         services.AddSingleton<ArtistInfoService>();
@@ -545,6 +554,7 @@ internal class Program
         services.AddSingleton<ILrcRedLyricsService>(sp =>
             new LrcRedLyricsService(sp.GetRequiredService<HttpClient>(), LrcRedLyricsService.CreateModelHttpClient()));
         services.AddSingleton<IUnisonLyricsService, UnisonLyricsService>();
+        services.AddSingleton<ILrcMuxLyricsService, LrcMuxLyricsService>();
         services.AddSingleton<IYouTubeMusicLyricsService, YouTubeMusicLyricsService>();
         services.AddSingleton<IPlayHistoryService, PlayHistoryService>();
         services.AddSingleton<PhoneHandoffInbox>();
@@ -604,6 +614,19 @@ internal class Program
                           ?? new Noctis.Models.AppSettings(),
                     sp.GetRequiredService<IPersistenceService>()));
             services.AddSingleton<Services.Sync.ITrackStateRecorder>(sp => sp.GetRequiredService<Services.Sync.ILibrarySyncService>());
+            // Sync with another computer (Settings › Account & Devices): this computer signs in to
+            // the other one's Noctis Server. What arrives lands as a phone's changes do (UI thread).
+            services.AddSingleton(sp => new Services.Sync.ComputerLinkService(
+                sp.GetRequiredService<ILibraryService>(),
+                sp.GetRequiredService<IPersistenceService>(),
+                sp.GetRequiredService<Services.Sync.ILibrarySyncService>(),
+                new Services.Server.LibraryServerAdapter(
+                    sp.GetRequiredService<ILibraryService>(),
+                    sp.GetRequiredService<IPersistenceService>(),
+                    sp.GetRequiredService<IPlayHistoryService>(),
+                    () => App.Services?.GetService<MainWindowViewModel>()?.Sidebar.LoadPlaylistsAsync() ?? Task.CompletedTask,
+                    marshal: work => Avalonia.Threading.Dispatcher.UIThread.CheckAccess() ? work() : Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(work)),
+                Mobile.Services.Account.NoctisHandlers.Sockets));
         }
 
         // Bulk lyrics (fetch / remove) and Lyrics Studio share one writer so every path
@@ -630,8 +653,8 @@ internal class Program
                     list.AddRange(Services.Lyrics.OnlineLyricsSource.BuiltIns(
                             sp.GetRequiredService<IMusixmatchService>(), sp.GetRequiredService<IKugouLyricsService>(),
                             sp.GetRequiredService<IYouTubeMusicLyricsService>(), sp.GetRequiredService<ILrcRedLyricsService>(),
-                            sp.GetRequiredService<IUnisonLyricsService>())
-                        .Select(x => new Services.Lyrics.LyricsBulkSource(x.Name, x.IsEnabled, x.SearchAsync)));
+                            sp.GetRequiredService<IUnisonLyricsService>(), sp.GetRequiredService<ILrcMuxLyricsService>())
+                        .Select(x => new Services.Lyrics.LyricsBulkSource(x.Name, x.IsEnabled, x.SearchAsync) { MinInterval = x.MinInterval }));
                     return list;
                 },
                 Path.Combine(sp.GetRequiredService<IPersistenceService>().DataDirectory, "lyrics_bulk_ledger.json")));

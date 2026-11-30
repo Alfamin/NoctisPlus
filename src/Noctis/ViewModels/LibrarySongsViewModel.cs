@@ -22,6 +22,9 @@ public partial class LibrarySongsViewModel : ViewModelBase, ILocalSearchable, ID
     private readonly SettingsViewModel? _settings;
 
     private List<Track> _allTracks = new();
+    /// <summary>The library's songs this list was last filled from (the view keeps its
+    /// Ctrl-selection to these across a refill, GitHub #225).</summary>
+    internal IReadOnlyList<Track> AllTracks => _allTracks;
     private string _currentFilter = string.Empty;
     private int _filterGeneration;
     /// <summary>The newest request's lyric-index wait. A newer request cancels the older one's,
@@ -516,6 +519,15 @@ public partial class LibrarySongsViewModel : ViewModelBase, ILocalSearchable, ID
         await MetadataHelper.OpenSendToFolderDialog(tracks);
     }
 
+    /// <summary>GitHub #239: the song (or the Ctrl-selection it is in) → Move to Album.</summary>
+    [RelayCommand]
+    private async Task MoveToAlbum(Track track)
+    {
+        var tracks = SelectionOr(track);
+        CtrlSelectedTracks.Clear();
+        await MetadataHelper.OpenMoveToAlbumDialog(tracks);
+    }
+
     private Action<Track>? _searchLyricsAction;
     public void SetSearchLyricsAction(Action<Track> action) => _searchLyricsAction = action;
 
@@ -741,17 +753,17 @@ public partial class LibrarySongsViewModel : ViewModelBase, ILocalSearchable, ID
             total += t.Duration;
 
         // Was hard-coded English (seen in German, 11-04).
-        var songs = count == 1 ? Loc.T("LibrarySongs.SummarySong") : Loc.T("LibrarySongs.SummarySongs", count);
+        var songs = count == 1 ? Loc.T("LibrarySongs.SummarySong") : Loc.Plural("LibrarySongs.SummarySongs", count);
         string time;
         if (total.TotalHours >= 1)
         {
             var hours = (int)Math.Round(total.TotalHours);
-            time = hours == 1 ? Loc.T("LibrarySongs.SummaryHour") : Loc.T("LibrarySongs.SummaryHours", hours);
+            time = hours == 1 ? Loc.T("LibrarySongs.SummaryHour") : Loc.Plural("LibrarySongs.SummaryHours", hours);
         }
         else
         {
             var minutes = (int)Math.Round(total.TotalMinutes);
-            time = minutes == 1 ? Loc.T("LibrarySongs.SummaryMinute") : Loc.T("LibrarySongs.SummaryMinutes", minutes);
+            time = minutes == 1 ? Loc.T("LibrarySongs.SummaryMinute") : Loc.Plural("LibrarySongs.SummaryMinutes", minutes);
         }
 
         SummaryText = $"{songs} · {time}";

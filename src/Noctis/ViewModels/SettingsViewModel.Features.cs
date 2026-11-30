@@ -287,8 +287,8 @@ public partial class SettingsViewModel
     {
         var ago = nowUtc - utc;
         if (ago < TimeSpan.FromMinutes(1)) return Localization.Loc.T("Time.JustNow");
-        if (ago < TimeSpan.FromHours(1)) return Localization.Loc.T("Time.MinutesAgo", (int)ago.TotalMinutes);
-        if (ago < TimeSpan.FromDays(1)) return Localization.Loc.T("Time.HoursAgo", (int)ago.TotalHours);
+        if (ago < TimeSpan.FromHours(1)) return Localization.Loc.Plural("Time.MinutesAgo", (int)ago.TotalMinutes);
+        if (ago < TimeSpan.FromDays(1)) return Localization.Loc.Plural("Time.HoursAgo", (int)ago.TotalHours);
         // "g": a fixed "d MMM" read "9 10月" in Japanese and Chinese.
         return Localization.Loc.T("Time.OnDate", utc.ToLocalTime().ToString("g", Localization.Loc.Instance.Culture));
     }
@@ -374,9 +374,11 @@ public partial class SettingsViewModel
             ServerUsers.ChangePassword(user.Name, ChangePasswordValue);
             ChangePasswordValue = string.Empty;
             IsChangePasswordVisible = false;
+            // The key on show stopped working with the old password: don't leave it to copy.
+            if (IssuedApiKeyUser == user.Name) { IssuedApiKey = string.Empty; IssuedApiKeyUser = string.Empty; }
             RefreshServerUsers();
         }
-        catch (Exception ex) { ServerUserError = ex.Message; }
+        catch (Exception ex) { ShowServerUserError(ex.Message); }
     }
 
     /// <summary>Create-your-account button on the Account &amp; Sync tab (first account is the admin).</summary>
@@ -409,9 +411,6 @@ public partial class SettingsViewModel
     [ObservableProperty] private bool _lyricsStudioUseGpu;
     /// <summary>Skip songs that already carry the format being written.</summary>
     [ObservableProperty] private bool _lyricsStudioSkipAlreadyTimed = true;
-    [ObservableProperty] private string _lyricsStudioStats = string.Empty;
-    /// <summary>Per-format song counts for the Lyrics Studio card, empty until the count finishes.</summary>
-    [ObservableProperty] private IReadOnlyList<LyricsStudioCount> _lyricsStudioCounts = Array.Empty<LyricsStudioCount>();
 
     partial void OnLyricsStudioModelChanged(WhisperModelInfo value)
     {
@@ -490,42 +489,6 @@ public partial class SettingsViewModel
         LyricsStudioUseGpu = prefs.UseGpu;
     }
 
-    private CancellationTokenSource? _lyricsStatsCts;
-
-    /// <summary>
-    /// Counts the library's lyric formats off the UI thread. The count touches disk for
-    /// every local track (sidecar listing + stored lyrics), which froze the window for
-    /// seconds on large libraries when it ran inline on tab open. Re-opening the tab
-    /// cancels a pass still running.
-    /// </summary>
-    private void RefreshLyricsStudioStats()
-    {
-        _lyricsStatsCts?.Cancel();
-        var local = _library.Tracks.Where(t => t.SourceType == SourceType.Local).ToList();
-        if (local.Count == 0) { LyricsStudioStats = string.Empty; LyricsStudioCounts = Array.Empty<LyricsStudioCount>(); return; }
-
-        var cts = _lyricsStatsCts = new CancellationTokenSource();
-        var ct = cts.Token;
-        LyricsStudioStats = $"Counting lyrics across {local.Count} songs…";
-        _ = Task.Run(() =>
-        {
-            IReadOnlyList<LyricsStudioCount> counts;
-            try { counts = BuildLyricsStudioCounts(ExistingLyricsLoader.DetectFormats(local, ct)); }
-            catch (OperationCanceledException) { return; }
-            catch (Exception ex)
-            {
-                DebugLogger.Warn(DebugLogger.Category.Lyrics, "LyricsStudio.StatsFailed", ex.Message);
-                counts = Array.Empty<LyricsStudioCount>();
-            }
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (ct.IsCancellationRequested) return;
-                LyricsStudioCounts = counts;
-                LyricsStudioStats = string.Empty;
-            });
-        }, ct);
-    }
-
     /// <summary>The four format buckets the Lyrics Studio card shows as small stat tiles.</summary>
     internal static IReadOnlyList<LyricsStudioCount> BuildLyricsStudioCounts(IReadOnlyList<LyricsFormat> formats)
     {
@@ -549,22 +512,6 @@ public partial class SettingsViewModel
         };
     }
 
-    internal static string FormatLyricsStudioStats(IReadOnlyList<LyricsFormat> formats)
-    {
-        int elrc = 0, lrc = 0, plain = 0, none = 0;
-        foreach (var f in formats)
-        {
-            switch (f)
-            {
-                case LyricsFormat.Elrc: elrc++; break;
-                case LyricsFormat.Lrc: lrc++; break;
-                case LyricsFormat.Plain: plain++; break;
-                default: none++; break;
-            }
-        }
-        return $"{elrc} with word timings (ELRC) · {lrc} with line timings (LRC) · {plain} plain only · {none} without lyrics";
-    }
-
     /// <summary>Opens Lyrics Studio with the songs that lack the chosen format — ELRC when word timings are on, any timed LRC when off (first 40, so a run stays reviewable).</summary>
     [RelayCommand]
     private Task OpenLyricsStudioForMissing() => MetadataHelper.OpenLyricsStudioForLibrary(_settings.LyricsStudioWordTimings);
@@ -583,6 +530,7 @@ public partial class SettingsViewModel
         SyncEnabled = AccountFeatures.Enabled && _settings.SyncEnabled;
         _syncTurnedOffByUser = _settings.SyncTurnedOffByUser;
         SyncDeviceName = string.IsNullOrWhiteSpace(_settings.SyncDeviceName) ? Environment.MachineName : _settings.SyncDeviceName;
+        InitComputerLink();
 
         LyricsStudioModel = WhisperModelManager.Info(WhisperModelManager.Parse(_settings.LyricsStudioModel));
         LyricsStudioLanguage = LyricsStudioViewModel.Languages.FirstOrDefault(l => l.Code.Equals(_settings.LyricsStudioLanguage, StringComparison.OrdinalIgnoreCase))
@@ -620,9 +568,22 @@ public partial class SettingsViewModel
     private void OnFeatureTabOpened(string tab)
     {
         SetPhoneDevicesTicker(tab == TabAccountDevices);
+        // Lines built with Loc.T are raised only when their source moves, so a language picked
+        // on General stayed in the old one here until then: re-read them on the way in.
         if (tab == TabAccountDevices)
         {
             RefreshServerUsers(); // also the phone list
+            OnPropertyChanged(nameof(ComputerLinkHelp));
+            RefreshComputerLinkState();
+        }
+        else if (tab == TabIntegrations)
+        {
+            RefreshScrobbleNotes();
+        }
+        else if (tab == TabAbout)
+        {
+            OnPropertyChanged(nameof(CheckForUpdatesButtonText));
+            OnPropertyChanged(nameof(UpdateButtonText));
         }
     }
 }

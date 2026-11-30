@@ -106,8 +106,8 @@ public sealed class UpdateService
     public static string? ExternalUpdateHint => Source switch
     {
         InstallSource.Scoop => "Download Noctis Plus from its GitHub releases.",
-        InstallSource.Portable => "Download the new version from GitHub.",
-        InstallSource.DebPackage => "Download the new .deb from GitHub and open it to install.",
+        InstallSource.Portable => Noctis.Localization.Loc.T("Settings.UpdateHintPortable"),
+        InstallSource.DebPackage => Noctis.Localization.Loc.T("Settings.UpdateHintDeb"),
         _ => null
     };
 

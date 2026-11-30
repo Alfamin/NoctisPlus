@@ -151,15 +151,22 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
     // the size the user already chose for the grid. The view feeds its usable width.
     [ObservableProperty] private double _albumTileSize = 220;
     private double _lastAlbumUsableWidth;
+    private double _lastAlbumLayoutScale = 1;
 
-    public void UpdateAlbumTileSize(double usableWidth)
+    /// <summary>Settings › Appearance "Wider spacing between albums" (shared with the Albums grid).</summary>
+    public bool IsWideAlbumSpacing => _settings?.AlbumGridWideSpacing ?? false;
+
+    /// <summary>Sizes the covers so <c>columns</c> tiles fit the row's measured width at the
+    /// view's layout scale (the rows wrap, so rounding must never push the last one down, #242).</summary>
+    public void UpdateAlbumTileSize(double usableWidth, double layoutScale = 1)
     {
         if (!double.IsFinite(usableWidth) || usableWidth <= 0) return;
         _lastAlbumUsableWidth = usableWidth;
+        _lastAlbumLayoutScale = layoutScale;
         var auto = _settings?.AlbumTileSizeAuto ?? true;
         var target = _settings?.AlbumTileTargetSize ?? 220;
         var columns = AlbumGridMetrics.ComputeColumns(usableWidth, auto, target);
-        var size = AlbumGridMetrics.ComputeTileSize(usableWidth, columns);
+        var size = AlbumGridMetrics.ComputeWrappedTileSize(usableWidth, columns, IsWideAlbumSpacing, layoutScale);
         if (Math.Abs(size - AlbumTileSize) >= 0.5) AlbumTileSize = size;
     }
 
@@ -423,7 +430,12 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
                     UpdateEmptyLibraryState();
                 }
                 else if (e.PropertyName is nameof(SettingsViewModel.AlbumTileSizeAuto) or nameof(SettingsViewModel.AlbumTileTargetSize))
-                    UpdateAlbumTileSize(_lastAlbumUsableWidth);
+                    UpdateAlbumTileSize(_lastAlbumUsableWidth, _lastAlbumLayoutScale);
+                else if (e.PropertyName == nameof(SettingsViewModel.AlbumGridWideSpacing))
+                {
+                    OnPropertyChanged(nameof(IsWideAlbumSpacing));
+                    UpdateAlbumTileSize(_lastAlbumUsableWidth, _lastAlbumLayoutScale);
+                }
                 else if (e.PropertyName == nameof(SettingsViewModel.IsScanning))
                     UpdateEmptyLibraryState();
                 else if (e.PropertyName == nameof(SettingsViewModel.HomeRecentAlbumsCount))
@@ -1282,7 +1294,7 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
     private void PlayAlbum(Album album)
     {
         if (album == null || album.Tracks == null || album.Tracks.Count == 0) return;
-        _player.ReplaceQueueAndPlay(album.Tracks, 0);
+        _player.ReplaceQueueAndPlay(album.EditionTracks, 0);
     }
 
     /// <summary>Tile hover button: Pause/resume when this album is the loaded one, else
@@ -1292,7 +1304,7 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
     {
         if (album == null) return;
         if (album.IsCurrent) { _player.PlayPauseCommand.Execute(null); return; }
-        var ordered = Helpers.AlbumTile.OrderedTracks(album);
+        var ordered = Helpers.AlbumTile.EditionOrder(album);
         if (ordered.Count == 0) return;
         _player.ReplaceQueueAndPlay(ordered, 0);
     }
@@ -1301,7 +1313,7 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
     private void ShuffleAlbum(Album album)
     {
         if (album == null || album.Tracks == null || album.Tracks.Count == 0) return;
-        _player.PlayShuffled(album.Tracks);
+        _player.PlayShuffled(album.EditionTracks);
     }
 
     [RelayCommand]
@@ -1309,7 +1321,7 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
     {
         if (album == null || album.Tracks == null || album.Tracks.Count == 0) return;
 
-        _player.AddNextRange(album.Tracks.ToList(), album.Name);
+        _player.AddNextRange(album.EditionTracks.ToList(), album.Name);
     }
 
     [RelayCommand]
@@ -1317,7 +1329,7 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
     {
         if (album == null || album.Tracks == null || album.Tracks.Count == 0) return;
 
-        _player.AddRangeToQueue(album.Tracks.ToList(), album.Name);
+        _player.AddRangeToQueue(album.EditionTracks.ToList(), album.Name);
     }
 
     [RelayCommand]
@@ -1442,13 +1454,6 @@ public partial class HomeViewModel : ViewModelBase, IDisposable
 
     private Action<Track>? _searchLyricsAction;
     public void SetSearchLyricsAction(Action<Track> action) => _searchLyricsAction = action;
-
-    [RelayCommand]
-    private void SearchLyricsAlbum(Album album)
-    {
-        if (album?.Tracks == null || album.Tracks.Count == 0) return;
-        _searchLyricsAction?.Invoke(album.Tracks[0]);
-    }
 
     private Action<string>? _viewArtistAction;
     public void SetViewArtistAction(Action<string> action) => _viewArtistAction = action;

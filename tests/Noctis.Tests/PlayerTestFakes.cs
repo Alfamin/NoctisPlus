@@ -103,6 +103,9 @@ internal sealed class FakeAudioPlayer : IAudioPlayer
     public void SetPlaybackFadeGain(double gain, int rampMs) => FadeGainCalls.Add((gain, rampMs));
     public void PrepareNext(string filePath, long startPositionMs = -1) => PreparedPaths.Add(filePath);
     public bool PreparesRemoteStreams { get; set; }
+    /// <summary>Whether a prepared path counts as staged yet (the real player prepares off-thread).</summary>
+    public bool StagesImmediately { get; set; } = true;
+    public bool IsNextStaged(string filePath) => StagesImmediately && PreparedPaths.Contains(filePath);
     public int CancelledCount { get; private set; }
     public void CancelPreparedNext() => CancelledCount++;
     /// <summary>The last curve pushed by SetAdvancedEqualizer (null until the first call).</summary>
@@ -122,6 +125,9 @@ internal sealed class FakeLibraryService : ILibraryService
         ? TrackList
         : TrackList.Where(t => !Noctis.Helpers.FolderPathMatch.IsInOrSameAsAny(t.FilePath, HiddenList)).ToList();
     public IReadOnlyList<Track> AllTracks => TrackList;
+    /// <summary>The Inbox songs (empty unless a test fills it).</summary>
+    public List<Track> InboxList { get; } = new();
+    public IReadOnlyList<Track> InboxTracks => InboxList;
     public List<string> HiddenList { get; } = new();
     public IReadOnlyList<string> HiddenFolders => HiddenList;
     public Task SetFolderHiddenAsync(string folderPath, bool hidden)
@@ -268,6 +274,16 @@ internal sealed class FakeLibraryService : ILibraryService
         return Task.FromResult(GroupResult);
     }
 
+    /// <summary>What MoveToAlbumAsync was asked for (GitHub #239).</summary>
+    public List<(IReadOnlyList<Track> Tracks, string Album, string AlbumArtist)> MoveCalls { get; } = new();
+    public AlbumGroupResult MoveResult { get; set; } = new(Guid.Empty, 0, Array.Empty<string>());
+    public Task<AlbumGroupResult> MoveToAlbumAsync(IReadOnlyList<Track> tracks, string album, string albumArtist,
+        CancellationToken ct = default)
+    {
+        MoveCalls.Add((tracks, album, albumArtist));
+        return Task.FromResult(MoveResult);
+    }
+
     /// <summary>What Settings asked of the album grouping (GitHub #193 / #190).</summary>
     public List<bool> AlbumGroupingCalls { get; } = new();
     public List<bool> AlbumGroupingWriteTagsCalls { get; } = new();
@@ -281,6 +297,13 @@ internal sealed class FakeLibraryService : ILibraryService
     public Task<AlbumGroupResult> SetAlbumGroupingWriteTagsAsync(bool enabled, CancellationToken ct = default)
     {
         AlbumGroupingWriteTagsCalls.Add(enabled);
+        return Task.FromResult(AlbumGroupingWriteResult);
+    }
+    /// <summary>GitHub #201: Save to Files Now.</summary>
+    public int SaveAlbumGroupingToFilesCalls { get; private set; }
+    public Task<AlbumGroupResult> SaveAlbumGroupingToFilesAsync(CancellationToken ct = default)
+    {
+        SaveAlbumGroupingToFilesCalls++;
         return Task.FromResult(AlbumGroupingWriteResult);
     }
     public event EventHandler<AlbumGroupResult>? AlbumGroupingWritten;

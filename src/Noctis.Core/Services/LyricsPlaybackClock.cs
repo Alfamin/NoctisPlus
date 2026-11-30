@@ -136,7 +136,7 @@ public sealed class LyricsPlaybackClock
             return _estimate;
 
         // The raw reading was accurate when taken; where it says the player is now,
-        // compared with where the clock would be now running at speed 1. (Comparing with
+        // compared with where the clock would be now running at the playback rate. (Comparing with
         // the estimate of the previous frame counted the frame itself as error: a long
         // frame then bent the rate up for all of it and overshot.) Both run at the playback
         // speed (owner #211).

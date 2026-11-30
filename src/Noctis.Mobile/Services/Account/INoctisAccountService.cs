@@ -129,6 +129,21 @@ public interface INoctisAccountService
     /// does nothing signed out.</summary>
     Task SavePlayQueueAsync(PlayQueueShare share, CancellationToken ct = default) => Task.CompletedTask;
 
+    // ── The computer's own player (Account › Remote) ──
+
+    /// <summary>What the computer's player is doing; with <paramref name="withQueue"/>, its Up Next
+    /// too. Throws <see cref="NoctisServerException"/> (Unreachable, Outdated, RemoteNotAllowed…).</summary>
+    Task<ComputerPlayback> GetComputerPlaybackAsync(bool withQueue, CancellationToken ct = default) =>
+        Task.FromException<ComputerPlayback>(new NoctisServerException(NoctisErrorKind.Outdated, "No remote."));
+
+    /// <summary>Runs one press of the remote on the computer and returns its player after it.</summary>
+    Task<ComputerPlayback> ControlComputerAsync(ComputerCommand command, bool withQueue, CancellationToken ct = default) =>
+        Task.FromException<ComputerPlayback>(new NoctisServerException(NoctisErrorKind.Outdated, "No remote."));
+
+    /// <summary>A local file of the computer's cover of <paramref name="albumId"/>: the one a sync
+    /// fetched, else fetched now into the same place. Null when the computer has none.</summary>
+    Task<string?> GetComputerCoverAsync(Guid albumId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
     /// <summary>One of the computer's playlists (synced, not made on the phone).</summary>
     bool IsSyncedPlaylist(Guid playlistId) => false;
 

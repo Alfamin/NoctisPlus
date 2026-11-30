@@ -130,11 +130,11 @@ public class SettingsViewModelPersistenceTests : IDisposable
     {
         var vm = CreateViewModel();
         await vm.LoadAsync();
-        Assert.True(vm.ImportDroppedMedia);
+        Assert.False(vm.ImportDroppedMedia); // off on a new install (upstream 2026-11-14)
         Assert.False(vm.PlayPauseFadeEnabled);
         Assert.Equal(300, vm.PlayPauseFadeMs);
 
-        vm.ImportDroppedMedia = false;
+        vm.ImportDroppedMedia = true;
         vm.PlayPauseFadeEnabled = true;
         vm.PlayPauseFadeMs = 750;
         await vm.SaveAsync();
@@ -142,7 +142,7 @@ public class SettingsViewModelPersistenceTests : IDisposable
         var reloaded = CreateViewModel();
         await reloaded.LoadAsync();
 
-        Assert.False(reloaded.ImportDroppedMedia);
+        Assert.True(reloaded.ImportDroppedMedia);
         Assert.True(reloaded.PlayPauseFadeEnabled);
         Assert.Equal(750, reloaded.PlayPauseFadeMs);
     }
@@ -540,5 +540,125 @@ public class SettingsViewModelPersistenceTests : IDisposable
         Assert.Contains("[Profile] Avatar set", DebugLog.Snapshot());
         await vm.ClearProfileAvatarCommand.ExecuteAsync(null);
         Assert.Contains("[Profile] Avatar removed", DebugLog.Snapshot());
+    }
+
+    /// <summary>
+    /// settings.json on disk (a real PersistenceService), where a gated update from another
+    /// writer lands right after the next settings read: the window between SaveAsync's merge
+    /// read and its write.
+    /// </summary>
+    private sealed class GapWriter : TestPersistenceService, IPersistenceService
+    {
+        private readonly PersistenceService _real;
+        public GapWriter(PersistenceService real) => _real = real;
+        public Action<AppSettings>? Gap;
+        public override async Task<AppSettings> LoadSettingsAsync()
+        {
+            var settings = await _real.LoadSettingsAsync();
+            if (Interlocked.Exchange(ref Gap, null) is { } gap) await _real.UpdateSettingsAsync(gap);
+            return settings;
+        }
+        public override Task SaveSettingsAsync(AppSettings settings) => _real.SaveSettingsAsync(settings);
+        public Task UpdateSettingsAsync(Action<AppSettings> change) => _real.UpdateSettingsAsync(change);
+    }
+
+    /// <summary>
+    /// SaveAsync read the file (MergeExternalSettingChangesAsync) outside the settings.json gate
+    /// and saved under it, so a gated update from elsewhere (the lyrics page's background, the
+    /// library's exclusions) that landed in between was overwritten by the copy read before it.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Save_KeepsAGatedUpdateThatLandedAfterItsRead()
+    {
+        var real = new PersistenceService(_root);
+        var persistence = new GapWriter(real);
+        var vm = new SettingsViewModel(persistence, new FakeLibraryService(), new NoOpPlayHistoryService());
+        await vm.LoadAsync();
+        vm.DeveloperMode = true;
+        await vm.SaveAsync();
+        await Task.Delay(300); // any save a toggle queued
+
+        persistence.Gap = s =>
+        {
+            s.LyricsBackgroundColorHex = "#123456";
+            s.ExcludedFilePaths = new List<string> { @"D:\Music\removed.flac" };
+        };
+        await vm.SaveAsync();
+        Assert.Null(persistence.Gap);
+
+        var saved = await real.LoadSettingsAsync();
+        Assert.Equal("#123456", saved.LyricsBackgroundColorHex);
+        Assert.Equal(new[] { @"D:\Music\removed.flac" }, saved.ExcludedFilePaths);
+        Assert.True(saved.DeveloperMode);
+    }
+
+    /// <summary>
+    /// GitHub #245: a data folder shared by two computers, the other one on a newer Noctis. This
+    /// build keeps the settings it does not know (top level, nested objects, members of list
+    /// entries) when the Settings page saves a change through its changed-fields save, and when a
+    /// later launch saves again, so they are still there when this computer is updated.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Save_KeepsSettingsFromANewerVersion()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "settings.json");
+        var linkA = Guid.NewGuid();
+        var linkB = Guid.NewGuid();
+        await File.WriteAllTextAsync(path, $$"""
+        {
+          "developerMode": false,
+          "futureFlag": true,
+          "futureObject": { "mode": "Wide", "nested": { "deep": [1, "two"], "n": 7 } },
+          "folderRules": [ { "path": "D:\\Music\\Live", "include": false, "enabled": true, "futureRuleField": "x" } ],
+          "albumLinks": [ { "albumId": "{{linkA}}", "sourceAlbumId": "{{linkB}}", "futureLinkField": 3 } ],
+          "writtenByVersion": "9.9.0"
+        }
+        """);
+
+        var vm = CreateViewModel();
+        await vm.LoadAsync();
+        vm.DeveloperMode = true;
+        await vm.SaveAsync();
+        await Task.Delay(300); // any save a toggle queued
+        // The next launch on this computer saves once more.
+        var next = CreateViewModel();
+        await next.LoadAsync();
+        await next.SaveAsync();
+        await Task.Delay(300);
+
+        var raw = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+        Assert.True(raw["developerMode"]!.GetValue<bool>());
+        Assert.True(raw["futureFlag"]!.GetValue<bool>());
+        Assert.Equal("""{"mode":"Wide","nested":{"deep":[1,"two"],"n":7}}""", raw["futureObject"]!.ToJsonString());
+        Assert.Equal("x", raw["folderRules"]![0]!["futureRuleField"]!.GetValue<string>());
+        Assert.Equal(3, raw["albumLinks"]![0]!["futureLinkField"]!.GetValue<int>());
+        Assert.Equal("9.9.0", raw["writtenByVersion"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// GitHub #245, Reset Settings: a reset writes a fresh install's settings, so the settings of
+    /// the newer version go back to their defaults as well (they are dropped from the file, as a
+    /// fresh install never had them); the newer version's stamp goes with them.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ResetSettings_StillWritesAFreshInstallsSettings()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "settings.json");
+        await File.WriteAllTextAsync(path, """{ "developerMode": true, "futureFlag": true, "writtenByVersion": "9.9.0" }""");
+
+        var vm = CreateViewModel();
+        await vm.LoadAsync();
+        var defaults = vm.CreateResetSettings();
+        await vm.WriteDefaultSettingsAsync(defaults);
+        vm.ResetSettingsToDefaults(defaults);
+        await vm.SaveAsync();
+        await Task.Delay(300);
+
+        var raw = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        Assert.False(raw["developerMode"]!.GetValue<bool>());
+        Assert.False(raw.ContainsKey("futureFlag"));
+        Assert.NotEqual("9.9.0", raw["writtenByVersion"]?.GetValue<string>());
     }
 }
