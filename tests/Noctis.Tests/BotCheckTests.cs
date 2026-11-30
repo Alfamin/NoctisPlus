@@ -17,6 +17,7 @@ public class BotCheckTests
     private static KeyboardInlineButton Callback(string text) => new() { text = text, type = new InlineButtonTypeCallback { data = [7, 8] } };
 
     [Theory]
+    [InlineData("Verify you're not a robot")] // DeezLoad's own words (seen 2026-12-01 02:40), one ✅ button
     [InlineData("Are you a robot?")]
     [InlineData("Please confirm you are human")]
     [InlineData("آیا شما ربات هستید؟")]
