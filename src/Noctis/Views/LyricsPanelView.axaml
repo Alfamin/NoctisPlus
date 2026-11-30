@@ -26,6 +26,7 @@
              page keys; keep in sync. -->
         <conv:LyricVoiceToAlignmentConverter x:Key="VoiceAlign"/>
         <conv:NativeLyricAlignmentConverter x:Key="NativeVoiceAlign"/>
+        <conv:WordFlowDirectionConverter x:Key="WordFlow"/>
         <conv:LyricLineAlignmentConverter x:Key="LyricLineAlign"/>
         <conv:LyricLineTextAlignmentConverter x:Key="LyricLineTextAlign"/>
         <conv:LyricLineFlowDirectionConverter x:Key="LyricLineFlow"/>
@@ -53,7 +54,7 @@
                      headroom without growing the word cell (see the
                      lyrics page template for the full rationale). -->
                 <Canvas ClipToBounds="False">
-                    <TextBlock Text="{Binding Text}"
+                    <TextBlock Text="{Binding Text}" FlowDirection="{Binding Text, Converter={StaticResource WordFlow}}"
                                Classes="word-glow"
                                IsVisible="{Binding IsEmphasis}"
                                Canvas.Left="-40"
@@ -71,12 +72,12 @@
                         </TextBlock.Opacity>
                     </TextBlock>
                 </Canvas>
-                <TextBlock Text="{Binding Text}"
+                <TextBlock Text="{Binding Text}" FlowDirection="{Binding Text, Converter={StaticResource WordFlow}}"
                            Classes="word-base"
                            Padding="{Binding Converter={StaticResource WordOverflowPad}}"
                            FontWeight="Bold"
                            Foreground="{Binding $parent[UserControl].((vm:LyricsViewModel)DataContext).LyricsPrimaryFg}"/>
-                <TextBlock Text="{Binding SweepText}"
+                <TextBlock Text="{Binding SweepText}" FlowDirection="{Binding Text, Converter={StaticResource WordFlow}}"
                            HorizontalAlignment="Left"
                            FontWeight="Bold">
                     <TextBlock.Foreground>
@@ -418,6 +419,7 @@
                                             <Binding Path="Text"/>
                                             <Binding Path="$self.(controls:MotionWordCell.RightToLeftEnabled)"/>
                                             <Binding Path="$self.(controls:MotionWordCell.RightToLeftSong)"/>
+                                            <Binding Path="IsRightToLeft"/>
                                         </MultiBinding>
                                     </Button.HorizontalAlignment>
                                 <StackPanel HorizontalAlignment="Left"
@@ -460,7 +462,7 @@
                                         </ItemsControl.Transitions>
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <controls:LyricWordWrapPanel Line="{Binding}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
+                                                <controls:LyricWordWrapPanel Line="{Binding}" RightToLeft="{Binding IsRightToLeft}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
@@ -521,7 +523,7 @@
                                     </ItemsControl.Transitions>
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <controls:LyricWordWrapPanel Line="{Binding}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
+                                            <controls:LyricWordWrapPanel Line="{Binding}" RightToLeft="{Binding IsRightToLeft}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>

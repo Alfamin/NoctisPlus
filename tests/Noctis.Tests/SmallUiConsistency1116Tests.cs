@@ -210,9 +210,9 @@ public class SmallUiConsistency1116Tests
             win.UpdateLayout();
 
             var pills = view.GetVisualDescendants().OfType<Button>()
-                .Where(b => b.Classes.Contains("album-header-action") && b.GetVisualParent() is StackPanel p && p.Classes.Contains("on-tint"))
+                .Where(b => b.IsVisible && b.Classes.Contains("album-header-action") && b.GetVisualParent() is StackPanel p && p.Classes.Contains("on-tint"))
                 .ToList();
-            Assert.Equal(3, pills.Count);
+            Assert.Equal(3, pills.Count); // visible ones (Noctis Plus has one more, hidden for a library album)
             foreach (var pill in pills)
             {
                 var presenter = pill.GetVisualDescendants().OfType<ContentPresenter>().First(c => c.Name == "PART_ContentPresenter");

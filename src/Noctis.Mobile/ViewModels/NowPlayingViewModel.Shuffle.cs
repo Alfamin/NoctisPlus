@@ -78,11 +78,11 @@ public sealed partial class NowPlayingViewModel
         catch (Exception ex) when (ex is not OutOfMemoryException) { DebugLog.Write("Shuffle", $"Shuffle choice not saved: {ex.GetType().Name}"); }
     }
 
-    private async Task LoadShufflePreferenceAsync()
+    private async Task LoadShufflePreferenceAsync(AppSettings? saved = null)
     {
         try
         {
-            var settings = await _persistence.LoadSettingsAsync();
+            var settings = saved ?? await _persistence.LoadSettingsAsync(); // the start's one settings read
             if (Enum.TryParse<PhoneShuffleMode>(settings.MobileShuffleModePref, out var mode) && Enum.IsDefined(mode)) _preferredShuffleMode = mode;
             if (Enum.TryParse<ShuffleScope>(settings.MobileShuffleScopePref, out var scope) && Enum.IsDefined(scope)) _preferredShuffleScope = scope;
         }

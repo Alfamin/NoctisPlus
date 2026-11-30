@@ -1481,7 +1481,7 @@ public partial class MiniPlayerWindow : Window
             var action = vm.Settings.ShortcutService.TryMatch(e);
             if (action == ShortcutAction.ToggleShuffle && shuffle.FollowShortcut || action is null && shuffle.CustomShortcut(e))
             {
-                var button = new[] { BarShuffleButton, CardShuffleButton, LargeShuffleButton, LyricsShuffleButton }
+                var button = new[] { BarShuffleButton, CardShuffleButton, LargeShuffleButton, LyricsShuffleButton, PillShuffleButton, SleeveShuffleButton }
                     .FirstOrDefault(b => b.IsEffectivelyVisible);
                 if (button is not null) { button.Flyout?.ShowAt(button); e.Handled = true; return; }
             }

@@ -1180,9 +1180,9 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Cold start: bring the queue back paused at the saved position. Never auto-plays.</summary>
-    public async Task RestoreStateAsync()
+    public async Task RestoreStateAsync(AppSettings? saved = null)
     {
-        await LoadShufflePreferenceAsync();
+        await LoadShufflePreferenceAsync(saved);
         var state = await _persistence.LoadQueueStateAsync();
         // A song tapped while the start was still loading (the songs list before the restore)
         // already plays: the saved queue must not replace it under the running engine.

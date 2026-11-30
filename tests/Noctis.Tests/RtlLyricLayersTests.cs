@@ -75,8 +75,8 @@ public class RtlLyricLayersTests
         return t.TranslatePoint(new Point(row.Start + row.Width, 0), to)!.Value.X;
     }
 
-    private static KaraokeWordText Cell(Visual root, WordTiming word) =>
-        root.GetVisualDescendants().OfType<KaraokeWordText>().First(w => ReferenceEquals(w.DataContext, word) && w.IsEffectivelyVisible);
+    private static TextBlock Cell(Visual root, WordTiming word) =>
+        root.GetVisualDescendants().OfType<TextBlock>().First(w => PlusWordCells.IsWord(w) && ReferenceEquals(w.DataContext, word) && w.IsEffectivelyVisible);
 
     /// <summary>The three lines' secondary rows, on any desktop lyrics surface.</summary>
     private static void AssertSecondaryRows(Visual root, IList<LyricLine> lines, string surface)
@@ -118,9 +118,9 @@ public class RtlLyricLayersTests
         double X(WordTiming w) => Cell(root, w).TranslatePoint(default, wordBlock)!.Value.X;
         Assert.True(X(words[0]) > X(words[1]), $"{surface}: Persian words run from the right");
         Assert.True(X(roman[0]) < X(roman[1]), $"{surface}: romanization {X(roman[0]):F1} vs {X(roman[1]):F1}");
-        Assert.All(roman, w => Assert.False(Cell(root, w).RightToLeft));
+        Assert.All(roman, w => Assert.False(w.IsRightToLeft));
         // Its last glyph at the right edge (the line-final pad hangs past it, LyricWrapPanel).
-        var romanRight = roman.Max(w => Cell(root, w).TranslatePoint(new Point(Cell(root, w).GlyphSpan.Right, 0), wordBlock)!.Value.X);
+        var romanRight = roman.Max(w => Cell(root, w).TranslatePoint(new Point(PlusWordCells.GlyphSpan(Cell(root, w)).Right, 0), wordBlock)!.Value.X);
         Assert.True(Math.Abs(romanRight - wordBlock.Bounds.Width) < 1,
             $"{surface}: romanization row ends at {romanRight:F1} of {wordBlock.Bounds.Width:F1}");
     }
@@ -256,7 +256,7 @@ public class RtlLyricLayersTests
             var cells = words.Select(w => Cell(list, w)).ToList();
             Assert.Equal(list.Bounds.Width, Right(Block(lines[0])), 1);
             Assert.True(Left(cells[0]) > Left(cells[1]));
-            Assert.All(cells, c => Assert.True(c.RightToLeft, "the sweep fills a Persian word from its right"));
+            Assert.All(cells, c => Assert.True(c.DataContext is WordTiming { IsRightToLeft: true }, "the sweep fills a Persian word from its right"));
 
             // Plain Persian lines: on the right, in a right-to-left paragraph.
             foreach (var line in new[] { lines[1], lines[2] })

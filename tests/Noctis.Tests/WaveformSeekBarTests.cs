@@ -299,18 +299,34 @@ public class WaveformSeekBarTests
         {
             player.SeekableFraction = 0.6;
             PumpUntil(() => false, 150);
-            var names = new[] { "SeekSlider", "BarSeekSlider", "LargeSeekSlider", "LyricsSeekSlider", "PillSeekSlider", "SleeveSeekSlider" };
+            var names = new[] { "CardSeekSlider", "BarSeekSlider", "LargeSeekSlider", "LyricsSeekSlider", "PillSeekSlider", "SleeveSeekSlider" };
             foreach (var name in names)
             {
                 var slider = win.FindControl<Slider>(name)!;
                 var parent = (Panel)slider.GetVisualParent()!;
-                var reach = parent.Children.OfType<SeekReachLine>().Single();
-                Assert.True(parent.Children.IndexOf(reach) > parent.Children.IndexOf(slider), $"{name}: drawn over the remainder");
-                Assert.False(reach.IsHitTestVisible, $"{name}: clicks must reach the slider");
-                Assert.Equal(0.6, reach.Fraction, 6);
-                Assert.Equal(slider.Margin, reach.Margin);
-                Assert.True(reach.IsVisible);
+                var line = parent.Children.OfType<SeekReachLine>().Single();
+                Assert.True(parent.Children.IndexOf(line) > parent.Children.IndexOf(slider), $"{name}: drawn over the remainder");
+                Assert.False(line.IsHitTestVisible, $"{name}: clicks must reach the slider");
+                Assert.Equal(slider.Margin, line.Margin);
             }
+            // Noctis 1.7.4 binds only the form on screen: the line is checked on each form while it shows.
+            var shown = new HashSet<string>();
+            foreach (var (w, h) in new[] { (420, 188), (340, 432), (340, 520) })
+            {
+                win.Width = w;
+                win.Height = h;
+                PumpUntil(() => false, 150);
+                foreach (var name in names)
+                {
+                    var row = (Panel)win.FindControl<Slider>(name)!.GetVisualParent()!;
+                    var line = row.Children.OfType<SeekReachLine>().Single();
+                    if (line.DataContext is null || !row.IsEffectivelyVisible) continue;
+                    Assert.Equal(0.6, line.Fraction, 6);
+                    Assert.True(line.IsVisible);
+                    shown.Add(name);
+                }
+            }
+            Assert.True(shown.Count >= 3, "reach line checked on: " + string.Join(",", shown));
 
             player.WaveformSeekBarEnabled = true;                  // the waveform replaces the line
             PumpUntil(() => false, 50);

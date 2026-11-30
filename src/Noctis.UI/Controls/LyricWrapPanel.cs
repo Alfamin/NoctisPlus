@@ -85,10 +85,34 @@ public class LyricWrapPanel : WrapPanel
     {
         var width = cell.Bounds.Width;
         var word = FindWord(cell);
-        if (word is null || word.Bounds.Width <= 0) return (0, width);
+        if (word is null) return TextGlyphsOf(cell, width);
+        if (word.Bounds.Width <= 0) return (0, width);
         var scale = width / word.Bounds.Width;
         var (l, r) = word.GlyphSpan;
         return (l * scale, r * scale);
+    }
+
+    /// <summary>Noctis Plus word cells draw their word as a "word-base" TextBlock (Lyric Motion on or off): the same
+    /// glyph span the resting copy measures (the trimmed word at the cell's padding).</summary>
+    private static (double Left, double Right) TextGlyphsOf(Control cell, double width)
+    {
+        var text = FindBaseText(cell);
+        if (text is null || text.Bounds.Width <= 0) return (0, width);
+        var scale = width / text.Bounds.Width;
+        var glyphs = text.TextLayout.Width;
+        var left = (text.DataContext as Noctis.Models.WordTiming)?.IsRightToLeft == true
+            ? Math.Max(text.Padding.Left, text.Bounds.Width - text.Padding.Right - glyphs)
+            : text.Padding.Left;
+        return (left * scale, (left + glyphs) * scale);
+    }
+
+    private static TextBlock? FindBaseText(Visual visual)
+    {
+        if (visual is TextBlock text && text.Classes.Contains("word-base")) return text;
+        if (visual.GetVisualChildren() is not IReadOnlyList<Visual> children) return null;
+        for (var i = 0; i < children.Count; i++)
+            if (children[i].IsVisible && FindBaseText(children[i]) is { } found) return found;
+        return null;
     }
 
     private static KaraokeWordText? FindWord(Visual visual)

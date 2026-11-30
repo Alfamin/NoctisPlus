@@ -9213,8 +9213,6 @@ public partial class SettingsViewModel : ViewModelBase
             var json = System.Text.Json.JsonSerializer.Serialize(prop.GetValue(_settings), prop.PropertyType);
             prop.SetValue(defaults, System.Text.Json.JsonSerializer.Deserialize(json, prop.PropertyType));
         }
-        // As a fresh install's first load sets it: nothing new to point at.
-        defaults.WhatsNewSeenVersion = UpdateService.CurrentVersion.ToString(3);
         return defaults;
     }
 

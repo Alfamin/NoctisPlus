@@ -48,6 +48,7 @@
         <conv:BlurRadiusToEffectConverter x:Key="BlurToEffect"/>
         <conv:PreBlurredArtworkConverter x:Key="PreBlurArt"/>
         <conv:PlusSweepForegroundConverter x:Key="ProgressToSweepFg"/>
+        <conv:WordFlowDirectionConverter x:Key="WordFlow"/>
         <conv:PlusEmphasisGlowConverter x:Key="EmphasisGlow"/>
         <conv:EmphasisGlowBlurConverter x:Key="EmphasisGlowBlur"/>
         <conv:WordOverflowPaddingConverter x:Key="WordOverflowPad"/>
@@ -93,7 +94,7 @@
                      glow's Padding gives the blur room and the matching negative offset
                      re-aligns its glyphs onto the base layer. -->
                 <Canvas ClipToBounds="False">
-                    <TextBlock Text="{Binding Text}"
+                    <TextBlock Text="{Binding Text}" FlowDirection="{Binding Text, Converter={StaticResource WordFlow}}"
                                Classes="word-glow"
                                IsVisible="{Binding IsEmphasis}"
                                Canvas.Left="-40"
@@ -119,7 +120,7 @@
                      the dimmed base composites through a bounds-clipped layer that shears the
                      last glyph of words with no trailing space. Costs no spacing — mid-line
                      words already carry a trailing space and get zero padding. -->
-                <TextBlock Text="{Binding Text}"
+                <TextBlock Text="{Binding Text}" FlowDirection="{Binding Text, Converter={StaticResource WordFlow}}"
                            Classes="word-base"
                            Padding="{Binding Converter={StaticResource WordOverflowPad}}"
                            FontWeight="Bold"
@@ -131,7 +132,7 @@
                      SweepText + Left alignment shrink the gradient's domain to the glyphs:
                      with the trailing space included, the edge spent the tail of every
                      word's duration crossing invisible whitespace (per-word stall). -->
-                <TextBlock Text="{Binding SweepText}"
+                <TextBlock Text="{Binding SweepText}" FlowDirection="{Binding Text, Converter={StaticResource WordFlow}}"
                            HorizontalAlignment="Left"
                            FontWeight="Bold">
                     <TextBlock.Foreground>
@@ -792,9 +793,9 @@
             <Setter Property="Transitions">
                 <Transitions>
                     <!-- Same curve/length as the scroll glide (LineMotion) — see the page. -->
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:1">
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.65">
                         <TransformOperationsTransition.Easing>
-                            <helpers:LineMotionEase/>
+                            <helpers:PlusLineMotionEase/>
                         </TransformOperationsTransition.Easing>
                     </TransformOperationsTransition>
                     <DoubleTransition Property="Opacity" Duration="0:0:0.5" Easing="CubicEaseInOut"/>
@@ -1638,7 +1639,7 @@
                                                     </ItemsControl.Transitions>
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
-                                                            <controls:LyricWrapPanel Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding IsRightToLeft}"/>
+                                                            <controls:LyricWordWrapPanel Line="{Binding}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding IsRightToLeft}"/>
                                                         </ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
                                                 </ItemsControl>
@@ -1707,7 +1708,7 @@
                                                 </ItemsControl.Transitions>
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
-                                                        <controls:LyricWrapPanel Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding IsRightToLeft}"/>
+                                                        <controls:LyricWordWrapPanel Line="{Binding}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding IsRightToLeft}"/>
                                                     </ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
                                             </ItemsControl>
@@ -1895,7 +1896,9 @@
                             <!-- On a card too narrow for five the toggles step aside (SyncTransportToggles). -->
                             <Grid Grid.Row="2" x:Name="PillTransport" Classes="mini-transport-row" ColumnDefinitions="Auto,*,Auto"
                                   VerticalAlignment="Center" Margin="0,2,0,0">
-                                <Button x:Name="PillShuffleButton" Classes="mini-transport glass-circle mini-shuffle"/>
+                                <Button x:Name="PillShuffleButton" Classes="mini-transport glass-circle mini-shuffle">
+                                    <Button.Flyout><controls:ShuffleMenu Player="{Binding #PillShuffleButton.((vm:MiniPlayerViewModel)DataContext).Player}" /></Button.Flyout>
+                                </Button>
                                 <StackPanel x:Name="PillTransportCenter" Classes="mini-transport-center">
                                     <Button x:Name="PillPrevButton" Classes="mini-transport tx mini-prev"/>
                                     <Button x:Name="PillPlayButton" Classes="mini-transport tx mini-play"/>
@@ -2005,7 +2008,9 @@
                                 </Grid>
                             </Panel>
                             <Grid x:Name="SleeveTransport" Classes="mini-transport-row" ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
-                                <Button x:Name="SleeveShuffleButton" Classes="mini-transport glass-circle mini-shuffle"/>
+                                <Button x:Name="SleeveShuffleButton" Classes="mini-transport glass-circle mini-shuffle">
+                                    <Button.Flyout><controls:ShuffleMenu Player="{Binding #SleeveShuffleButton.((vm:MiniPlayerViewModel)DataContext).Player}" /></Button.Flyout>
+                                </Button>
                                 <StackPanel Classes="mini-transport-center">
                                     <Button x:Name="SleevePrevButton" Classes="mini-transport tx mini-prev"/>
                                     <Button x:Name="SleevePlayButton" Classes="mini-transport tx mini-play"/>

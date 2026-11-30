@@ -17,8 +17,8 @@ public class PluginBaseVersionTests
         Assert.Null(forBase.CheckCompatibility(ProductIdentity.NoctisBaseVersion));
 
         // A plugin made for a later upstream Noctis stays blocked, even though the product number is higher.
-        var forLaterNoctis = PluginManifest.Parse(PluginSandbox.Manifest(minAppVersion: "1.7.0"));
-        Assert.Contains("Needs Noctis 1.7.0", forLaterNoctis.CheckCompatibility(ProductIdentity.NoctisBaseVersion));
+        var forLaterNoctis = PluginManifest.Parse(PluginSandbox.Manifest(minAppVersion: "1.8.0"));
+        Assert.Contains("Needs Noctis 1.8.0", forLaterNoctis.CheckCompatibility(ProductIdentity.NoctisBaseVersion));
         Assert.Null(forLaterNoctis.CheckCompatibility("2.0.0")); // what passing the product version would wrongly allow
     }
 

@@ -321,6 +321,8 @@ public class PillDialogGlass234Tests
     {
         var known = new Dictionary<string, string>
         {
+            ["ProfileImportWindow"] = "Noctis Plus: first start, before the app window exists",
+            ["WordLyricsDialog"] = "Noctis Plus: the word timing window",
             ["MainWindow"] = "the app itself; its Settings sheet is the GlassPanel the pop-ups copy",
             ["MiniPlayerWindow"] = "its own frosted player (MiniPlayerFrostedBackground)",
             ["ArtworkViewerDialog"] = "a full-window artwork viewer, no card",

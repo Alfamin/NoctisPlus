@@ -148,7 +148,7 @@ public class SettingsResetTests : IDisposable
     /// until it gets one here.</summary>
     private static Dictionary<string, Func<string, object?>> CuratedSeeds() => new()
     {
-        [nameof(AppSettings.Theme)] = _ => "Dark",
+        [nameof(AppSettings.Theme)] = _ => "Light", // Noctis Plus defaults to Dark, and moves an old "Gray" there once
         [nameof(AppSettings.Language)] = _ => "de",
         [nameof(AppSettings.AppIcon)] = _ => "ruby",
         [nameof(AppSettings.PlayCountThresholdPercent)] = _ => 75,
@@ -213,6 +213,8 @@ public class SettingsResetTests : IDisposable
     /// derived from other settings, stamped, or only stored with a live connection.</summary>
     private static readonly HashSet<string> NormalizedOnLoad = new()
     {
+        // Noctis Plus's one-time defaults steps, applied by the load of an older profile.
+        "ThemeV2Migrated", "PlusDefaultsLevel", "LrcRedEnabled", "Theme",
         nameof(AppSettings.CrossfadeEnabled),       // mirror of SongTransitionsEnabled + style
         nameof(AppSettings.LyricsStudioModel),      // one model (Medium) since 10-2026
         nameof(AppSettings.EqualizerPresetIndex),   // follows SelectedUserEqPreset

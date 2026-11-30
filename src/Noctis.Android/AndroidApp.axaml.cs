@@ -156,6 +156,7 @@ public partial class AndroidApp : Avalonia.Application, IThemeHost
         var libraryView = new LibraryViewModel(library, persistence, new AndroidFolderPicker(), history) { DeviceMusic = AndroidDeviceMusic.Create(context), SortOffUiThread = true };
         _finder = CreateFinder(context, library, libraryView);
         nowPlaying.OnlineSearch = _finder?.Search;
+        if (_finder is { } finderHost) finderHost.Notify = text => Dispatcher.UIThread.Post(() => nowPlaying.Notice = text);
         Noctis.Services.Search.IOnlineMusicSearch? onlineSearch = _finder?.Search;
         Noctis.Services.Search.IOnlineDiscovery? discovery = _finder?.Discovery;
 #if DEBUG && NOCTIS_ONLINE_QUEUE_AUDIT

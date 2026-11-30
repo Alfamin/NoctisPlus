@@ -136,59 +136,8 @@ public class MiniPlayerLyricsFlowTests
         return (top + container.Bounds.Height / 2) / scroller.Viewport.Height;
     }
 
-    [AvaloniaFact]
-    public async Task SameSong_BothViews_SameRoute_SameSpring_SameAnchor()
-    {
-        var (lyrics, player, mini) = await LoadSong();
-        var page = new LyricsView { DataContext = lyrics };
-        var pageWin = new Window { Width = 1400, Height = 800, Content = page };
-        pageWin.Show();
-        var miniWin = ShowMiniLyrics(mini);
-        try
-        {
-            Tick(600);
-            var pageEngine = PageEngine(page);
-            var miniEngine = miniWin.LyricsScrollEngine;
-            Assert.NotSame(pageEngine, miniEngine);
-            Assert.IsType<LyricsScrollDriver>(miniEngine); // one engine, two hosts
-
-            var pageScroller = page.FindControl<ScrollViewer>("LyricsScrollViewer")!;
-            var pageItems = page.FindControl<ItemsControl>("LyricsItemsControl")!;
-            var miniScroller = miniWin.FindControl<ScrollViewer>("LyricsScroll")!;
-            var miniItems = miniWin.FindControl<ItemsControl>("LyricsItems")!;
-
-            foreach (var index in new[] { 14, 15, 17, 18, 20 })
-            {
-                GoTo(player, lyrics, index);      // a line advance, seconds after the last one
-                Assert.Equal(LyricsScrollDriver.Route.Glide, pageEngine.LastRoute);
-                Assert.Equal(LyricsScrollDriver.Route.Glide, miniEngine.LastRoute);
-                var expected = LineMotion.ForHold(LyricsTimeline.HoldMs(lyrics.LyricLines, index));
-                Assert.Equal(expected, pageEngine.LastSpring);
-                Assert.Equal(expected, miniEngine.LastSpring);
-                Tick(1500); // let both glides land
-                var pageShare = AnchorShare(pageScroller, pageItems, index);
-                var miniShare = AnchorShare(miniScroller, miniItems, index);
-                _out.WriteLine($"line {index}: hold {LyricsTimeline.HoldMs(lyrics.LyricLines, index):0} ms, spring ζ{expected.Zeta:0.00} ωn{expected.NaturalFrequency:0.0}; " +
-                               $"anchor page {pageShare:0.000} mini {miniShare:0.000}");
-                Assert.Equal(LyricsScrollDriver.PageAnchorRatio, pageShare, 2);
-                Assert.Equal(LyricsScrollDriver.PageAnchorRatio, miniShare, 2);
-            }
-
-            // Updates on top of each other (a scrub) chase in both.
-            player.Position = TimeSpan.FromSeconds(TimeOf(28) + 0.2);
-            Tick(40);
-            player.Position = TimeSpan.FromSeconds(TimeOf(29) + 0.2);
-            Tick(40);
-            Assert.Equal(LyricsScrollDriver.Route.Chase, pageEngine.LastRoute);
-            Assert.Equal(LyricsScrollDriver.Route.Chase, miniEngine.LastRoute);
-        }
-        finally
-        {
-            miniWin.Close();
-            pageWin.Close();
-            lyrics.Dispose();
-        }
-    }
+    // Noctis Plus keeps its own scrolling on the lyrics page (Sync now follow and the Plus line ease), so upstream's
+    // "both views use one scroll engine" test does not apply.
 
     [AvaloniaFact]
     public void Routes_AndSprings_AreTheSharedRules()

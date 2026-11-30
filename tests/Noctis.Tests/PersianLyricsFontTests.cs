@@ -296,9 +296,9 @@ public class PersianLyricsFontTests
             Assert.True(cells.Count >= 2);
             Assert.True(cells[0].Bounds.X > cells[1].Bounds.X, $"{cells[0].Bounds} vs {cells[1].Bounds}");
             // Each word sweeps from its right edge (KaraokeWordText mirrors the band).
-            var words = buttons[0].GetVisualDescendants().OfType<KaraokeWordText>().Where(w => w.DataContext is WordTiming).ToList();
-            Assert.Equal(8, words.Count);   // four words, each a glow and a sweep layer
-            Assert.All(words, w => Assert.True(w.RightToLeft));
+            var words = buttons[0].GetVisualDescendants().OfType<TextBlock>().Where(PlusWordCells.IsWord).ToList();
+            Assert.Equal(4, words.Select(w => w.DataContext).Distinct().Count());   // Noctis Plus cells (word-base text)
+            Assert.All(words, w => Assert.True(((WordTiming)w.DataContext!).IsRightToLeft));
 
             // Plain text: a right-to-left paragraph whose wrapped rows sit against the right edge.
             var plain = buttons[1].GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("lyric-line"));

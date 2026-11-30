@@ -1981,7 +1981,7 @@ public sealed partial class ShellViewModel : ObservableObject
         await Player.LoadReplayGainAsync(settings);
         try
         {
-            await Player.RestoreStateAsync();
+            await Player.RestoreStateAsync(settings);
         }
         finally
         {

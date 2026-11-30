@@ -64,15 +64,15 @@ public class LyricRowEdgeTests
         var rows = new List<(double, double, double)>();
         if (line.HasWords)
         {
-            var cells = block.GetVisualDescendants().OfType<KaraokeWordText>()
-                .Where(w => w.Classes.Contains("word-sweep") && w.DataContext is WordTiming && w.IsEffectivelyVisible).ToList();
+            var cells = block.GetVisualDescendants().OfType<TextBlock>()
+                .Where(w => PlusWordCells.IsWord(w) && w.IsEffectivelyVisible).ToList();
             if (cells.Count > 0)
             {
                 foreach (var row in cells.GroupBy(c => Math.Round(c.TranslatePoint(default, block)!.Value.Y)))
                 {
                     var spans = row.Select(c =>
                     {
-                        var (l, r) = c.GlyphSpan;
+                        var (l, r) = PlusWordCells.GlyphSpan(c);
                         return (L: c.TranslatePoint(new Point(l, 0), block)!.Value.X, R: c.TranslatePoint(new Point(r, 0), block)!.Value.X);
                     }).ToList();
                     rows.Add((spans.Min(s => s.L), spans.Max(s => s.R), double.NaN));

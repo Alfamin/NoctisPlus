@@ -5211,7 +5211,10 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         var words = 0;
         foreach (var line in LyricLines)
             words += line.Words?.Count ?? 0;
-        _windowWordLayers = words > WordLayerWindowMinWords && !LyricLines.Any(l => Features.LyricMotion.Script.FlowsRightToLeft(l.Text, false));
+        // A line mixing Persian/Arabic/Hebrew with English words keeps its live cells: Plus puts its English run back in
+        // order, which the resting copy (cells mirrored as they are) does not.
+        _windowWordLayers = words > WordLayerWindowMinWords && !LyricLines.Any(l => Features.LyricMotion.Script.FlowsRightToLeft(l.Text, false)
+            && l.Words?.Any(w => Features.LyricMotion.Script.Of(w.Text) == Features.LyricMotion.TextDirection.LeftToRight) == true);
         var center = Math.Max(0, ActiveLineIndex);
         for (int i = 0; i < LyricLines.Count; i++)
             SetWordLayerLive(LyricLines[i], !_windowWordLayers || Math.Abs(i - center) <= WordLayerWindowLines);

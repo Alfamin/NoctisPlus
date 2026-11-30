@@ -355,7 +355,10 @@ public sealed partial class AlbumPageViewModel : MobilePage, ITintedPage
     [RelayCommand]
     private void Play()
     {
-        if (Album.EditionTracks.Count > 0) Shell.Player.PlayAll(Album.EditionTracks, Album.Name);
+        // Plus: the rows shown (a catalog album's missing songs too, streamed as the queue reaches them); upstream's
+        // PlayAll keeps Shuffle on when "Keep Shuffle On" is set.
+        var tracks = Tracks.Select(r => r.Track).ToList();
+        if (tracks.Count > 0 && CanPlayCatalog([tracks[0]])) Shell.Player.PlayAll(tracks, Album.Name);
     }
 
     [RelayCommand]

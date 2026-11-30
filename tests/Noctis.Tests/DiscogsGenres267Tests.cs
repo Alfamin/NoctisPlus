@@ -236,7 +236,7 @@ public class DiscogsGenres267Tests : IDisposable
         Assert.Contains("type=master", url);
         Assert.Contains("release_title=Debut&", url);
         Assert.Contains("artist=Bj%C3%B6rk", req.RequestUri.AbsoluteUri);
-        Assert.Contains("Noctis/", req.Headers.UserAgent.ToString());
+        Assert.Contains("NoctisPlus/", req.Headers.UserAgent.ToString());
         Assert.Contains("github.com", req.Headers.UserAgent.ToString());
     }
 

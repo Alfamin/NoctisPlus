@@ -114,6 +114,29 @@ internal sealed class FinderSession : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _log("stream cache clean-up failed: " + ex.Message); return 0; }
     }
 
+    /// <summary>Owner #314: a bot that answered "join our channel first" gets its channel joined, and is asked again
+    /// at once. False when nothing was joined. The phone's; the computer's plugin does the same itself (#190).</summary>
+    public async Task<bool> JoinBotChannelAsync(string bot, string provider, IReadOnlyList<string> links, CancellationToken ct)
+    {
+        if (!Telegram.IsLoggedIn || !await Telegram.JoinGateAsync(bot, provider, links, ct).ConfigureAwait(false)) return false;
+        _sources.Unblock(provider);
+        return true;
+    }
+
+    /// <summary>Owner #314: right after a sign-in, the channels the music bots still ask for are joined at once.</summary>
+    public async Task JoinPendingBotChannelsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (!Telegram.IsLoggedIn) return;
+            var channels = await Telegram.BotChannelsAsync(ct).ConfigureAwait(false);
+            if (channels.Count == 0) return;
+            await Telegram.JoinAsync(channels, ct).ConfigureAwait(false);
+            _log($"joined {channels.Count} bot channel(s) after sign-in");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { _log("joining the bots' channels failed: " + ex.GetType().Name); }
+    }
+
     public void Dispose()
     {
         _forYou?.Dispose(); _similar?.Dispose(); _lastFm?.Dispose(); _listens?.Dispose();

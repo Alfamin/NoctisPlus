@@ -174,7 +174,7 @@ public class MiniPlayerUnifiedControlsTests
             {
                 ("HeartButton", "mini-heart", 30, player.ToggleCurrentTrackFavoriteCommand),
                 ("MoreButton", "mini-more", 30, null),
-                ("ShuffleButton", "mini-shuffle", 30, player.ToggleShuffleCommand),
+                ("ShuffleButton", "mini-shuffle", 30, null), // Noctis Plus: opens the shuffle modes menu, no command
                 ("PrevButton", "mini-prev", 34, player.PreviousCommand),
                 ("PlayButton", "mini-play", 38, player.PlayPauseCommand),
                 ("NextButton", "mini-next", 34, player.NextCommand),

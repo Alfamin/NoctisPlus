@@ -214,7 +214,7 @@ public class BuiltInFeaturesTests : IDisposable
         Assert.False(vm.ShowBuiltInFeatures);
         Assert.True(vm.ShowNoPluginMatches);
         vm.PluginSearchText = "";
-        Assert.Same(vm.BuiltInFeatures, vm.VisibleBuiltInFeatures);
+        Assert.Same(vm.StockFeatureSwitches, vm.VisibleBuiltInFeatures);
     }
 
     // ── Effects ──

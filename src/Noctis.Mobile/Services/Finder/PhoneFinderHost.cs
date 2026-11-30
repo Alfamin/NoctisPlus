@@ -18,6 +18,11 @@ internal sealed class PhoneFinderHost : IDisposable
     private readonly HashSet<string> _imported = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _importGate = new(1, 1);
 
+    private readonly PhoneBotJoin _botJoin;
+
+    /// <summary>Owner #314: said only when a bot's channel could not be joined for the user.</summary>
+    public Action<string> Notify { get; set; } = _ => { };
+
     public FinderSession Session { get; }
     public IPhoneTelegramSignIn SignIn { get; }
     public IOnlineMusicSearch Search => Session.Online;
@@ -38,6 +43,7 @@ internal sealed class PhoneFinderHost : IDisposable
             // may start on the received bytes; MP3 and FLAC only, other formats wait for the complete file.
             log, defaultsPath, completeFilesOnly: false, profileData: playlists.Persistence.DataDirectory, lastFmUser: () => LastFmUser(), playNeverSaves: true);
         SignIn = new PhoneTelegramSignIn(Session);
+        _botJoin = new PhoneBotJoin(Session.JoinBotChannelAsync, log, text => Notify(text));
         // Owner #309: played-only songs live in the private stream cache; only the PC cleaned it, so on the phone it never shrank.
         _ = Task.Run(() => Session.CleanStreamCache());
         Session.Downloads.Changed += OnDownloadChanged;
@@ -79,6 +85,7 @@ internal sealed class PhoneFinderHost : IDisposable
     public void Dispose()
     {
         Session.Downloads.Changed -= OnDownloadChanged;
+        _botJoin.Dispose();
         Session.Dispose();
     }
 }

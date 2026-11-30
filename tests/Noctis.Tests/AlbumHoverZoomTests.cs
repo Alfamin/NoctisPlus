@@ -598,8 +598,8 @@ public class AlbumHoverZoomTests
         while (Environment.TickCount64 < deadline && Tiles().Count < 10) { Pump(1); await Task.Delay(5); }
         Pump(4);
         var tiles = Tiles().OrderBy(t => t.TranslatePoint(default, view)!.Value.Y).ThenBy(t => t.TranslatePoint(default, view)!.Value.X).ToList();
-        var sv = view.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible);
-        AssertFirstRowGrowsRoundItsCentre(win, view, sv, tiles, vm.GridColumns, wide, $"favorites wide={wide} width={width}");
+        var sv = tiles[0].FindAncestorOfType<ScrollViewer>()!; // not the search box's own
+        AssertFirstRowGrowsRoundItsCentre(win, view, sv, tiles, vm.GridColumns, wide, $"favorites wide={wide} width={width}", above: 48); // Noctis Plus: Favorites has its search box above
         win.Close();
     }
 
@@ -607,10 +607,10 @@ public class AlbumHoverZoomTests
     /// the scroller content: row 1 + tile 4, wide 1 + 2 + 6), and its first, second and last
     /// covers each grow round their centre (bottom moves half the grow), inside the viewport,
     /// with their shadow.</summary>
-    private void AssertFirstRowGrowsRoundItsCentre(Window win, Control view, ScrollViewer sv, List<Button> tiles, int cols, bool wide, string label)
+    private void AssertFirstRowGrowsRoundItsCentre(Window win, Control view, ScrollViewer sv, List<Button> tiles, int cols, bool wide, string label, double above = 0)
     {
         Border Cover(Button t) => t.GetVisualDescendants().OfType<Border>().First(b => b.ClipToBounds);
-        var restingTop = wide ? 13 + 9 : 8 + 5;
+        var restingTop = (wide ? 13 + 9 : 8 + 5) + above;
         var first = Cover(tiles[0]).TranslatePoint(default, view)!.Value.Y;
         var size = Cover(tiles[0]).Bounds.Height;
         var grow = size * 0.04;

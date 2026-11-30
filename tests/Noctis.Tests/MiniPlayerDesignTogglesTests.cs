@@ -127,7 +127,7 @@ public class MiniPlayerDesignTogglesTests
             var repeat = rig.Win.FindControl<Button>(design + "RepeatButton")!;
             Assert.True(shuffle.IsEffectivelyVisible);
             Assert.True(repeat.IsEffectivelyVisible);
-            Assert.Same(rig.Player.ToggleShuffleCommand, shuffle.Command);
+            Assert.IsType<Noctis.Controls.ShuffleMenu>(shuffle.Flyout); // Noctis Plus: the shuffle modes menu
             Assert.Same(rig.Player.CycleRepeatCommand, repeat.Command);
             string? NameOf(Control c) => ControlAutomationPeer.CreatePeerForElement(c).GetName();
             Assert.Equal(Loc.T("MiniPlayer.ShuffleTip"), NameOf(shuffle));
@@ -137,7 +137,7 @@ public class MiniPlayerDesignTogglesTests
             IBrush? Lit(Button b) => b.GetVisualDescendants().OfType<Viewbox>().Single(v => v.IsVisible)
                 .GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Fill;
             var off = Lit(shuffle);
-            shuffle.Command!.Execute(null);
+            rig.Player.ToggleShuffleCommand.Execute(null); // Noctis Plus: the button opens the modes menu
             Dispatcher.UIThread.RunJobs();
             Assert.True(rig.Player.IsShuffleEnabled);
             Assert.NotEqual(off, Lit(shuffle));
@@ -190,7 +190,7 @@ public class MiniPlayerDesignTogglesTests
             Assert.Equal(rects, ordered); // shuffle, prev, play, next, repeat — left to right
             for (var i = 1; i < ordered.Count; i++)
                 Assert.True(ordered[i].X >= ordered[i - 1].Right + 2, $"buttons {i - 1} and {i} touch: {ordered[i - 1]} {ordered[i]}");
-            Assert.Same(rig.Player.ToggleShuffleCommand, buttons[0].Command);
+            Assert.IsType<Noctis.Controls.ShuffleMenu>(buttons[0].Flyout); // Noctis Plus: the shuffle modes menu
             Assert.Same(rig.Player.CycleRepeatCommand, buttons[^1].Command);
         }
         finally { rig.Win.Close(); }

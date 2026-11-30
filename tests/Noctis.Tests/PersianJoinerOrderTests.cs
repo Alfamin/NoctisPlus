@@ -86,10 +86,10 @@ public class PersianJoinerOrderTests
             {
                 win.Show();
                 RtlLyricLayersTests.PumpFor(200);
-                var cells = view.GetVisualDescendants().OfType<KaraokeWordText>()
-                    .Where(k => k.Text?.Contains('‌') == true).ToList();
+                var cells = view.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(k => PlusWordCells.IsWord(k) && k.IsEffectivelyVisible && k.Bounds.Width > 0 && k.Text?.Contains('‌') == true).ToList();
                 Assert.NotEmpty(cells);
-                foreach (var cell in cells) Check(cell.WordLayout!, cell.Text!.TrimEnd(), 0, 3, "page cell", _out);
+                foreach (var cell in cells) Check(cell.TextLayout, cell.Text!.TrimEnd(), 0, 3, "page cell", _out);
                 var plain = view.GetVisualDescendants().OfType<LyricTextBlock>().First(t => t.Text?.StartsWith("نمی") == true);
                 Assert.Equal(FlowDirection.RightToLeft, plain.FlowDirection);
                 Check(plain.TextLayout, plain.Text!, 0, 4, "page plain line", _out);

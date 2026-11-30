@@ -89,7 +89,8 @@ public class EmptyGenrePageHintTests
     {
         var (win, view) = await Mount(withAlbum: false, genre: null);
         Assert.True(Shows(view, "LibraryAlbums.NoAlbumsFound"));
-        Assert.True(Shows(view, "LibraryAlbums.AddMusicFoldersSettings"));
+        // Noctis Plus offers buttons instead of the "add folders in Settings" text.
+        Assert.Contains(view.GetVisualDescendants().OfType<Noctis.Views.EmptyLibraryActions>(), a => a.IsEffectivelyVisible);
         win.Close();
     }
 }

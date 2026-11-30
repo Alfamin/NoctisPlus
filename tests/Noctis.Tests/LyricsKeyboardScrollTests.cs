@@ -115,14 +115,18 @@ public class LyricsKeyboardScrollTests
             win.MouseWheel(scroller.TranslatePoint(new Point(200, 200), win)!.Value, new Vector(0, -3));
             // With the app styles loaded (another test may have added them) the wheel glides
             // over render frames (SmoothScrollBehavior), so the user scroll lands a few ticks later.
+            // Noctis Plus: the view holds while the scroll moves; once it settles, follow carries on only with the
+            // setting on and the sung line still on screen, otherwise the Follow pill stays.
             var deadline = Environment.TickCount64 + 2000;
-            while (!vm.IsAutoFollowPaused && Environment.TickCount64 < deadline)
+            while (!LyricsView.AutoFollowResumePending(view) && Environment.TickCount64 < deadline)
             {
                 Dispatcher.UIThread.RunJobs();
                 Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             }
-            Assert.True(vm.IsAutoFollowPaused);
-            Assert.Equal(autoReturn, LyricsView.AutoFollowResumePending(view));
+            Assert.True(LyricsView.AutoFollowResumePending(view), "the scroll was not seen");
+            typeof(LyricsView).GetMethod("SettleUserScroll", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, null);
+            if (!autoReturn) Assert.True(vm.IsAutoFollowPaused);
+            Assert.False(LyricsView.AutoFollowResumePending(view));
 
             // The Follow pill resumes either way.
             vm.ResumeAutoFollowCommand.Execute(null);

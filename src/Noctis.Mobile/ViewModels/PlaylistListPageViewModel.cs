@@ -153,7 +153,7 @@ public sealed partial class PlaylistListPageViewModel : MobilePage, ISortable
         MobileLibrary.ReplaceIfChanged(Playlists, sorted.ToList());
         var counts = imports.Where(j => j.Complete && !j.Stopped).ToDictionary(j => j.Id, j => j.Total);
         var covers = imports.ToDictionary(j => j.Id, j => j.ArtworkUrl);
-        MobileLibrary.ReplaceIfChanged(Rows, Playlists.Select(p => new PlaylistRow(p, p.CoverArtPath ?? Shell.Library.PlaylistArtwork(p),
+        MobileLibrary.ReplaceIfChanged(Rows, Playlists.Select(p => new PlaylistRow(p, Shell.Library.PlaylistArtwork(p),
             counts.TryGetValue(p.Id, out var total) ? total : null, Shell.OnlineSearch, covers.GetValueOrDefault(p.Id) ?? "", Shell.Library.PlaylistSongCount(p))).ToList());
         OnPropertyChanged(nameof(ShowNoMatches));
     }
