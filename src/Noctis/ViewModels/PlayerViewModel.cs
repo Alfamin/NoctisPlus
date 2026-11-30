@@ -2045,6 +2045,8 @@ public partial class PlayerViewModel : ViewModelBase, IDiscScratchTarget
     /// </summary>
     public void PlayFromRow(IList<Track> tracks, int index)
     {
+        // Owner #299: remembered so that this song, if it cannot be got, is said so instead of skipped past.
+        _clickedStandIn = index >= 0 && index < tracks.Count && tracks[index].PendingStream is not null ? tracks[index] : null;
         if (IsShuffleEnabled && index >= 0 && index < tracks.Count)
             PlayShuffled(tracks, first: tracks[index], avoidRecentlyPlayed: true);
         else

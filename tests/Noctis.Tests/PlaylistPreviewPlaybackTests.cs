@@ -63,6 +63,26 @@ public class PlaylistPreviewPlaybackTests
         Assert.True(done());
     }
 
+    /// <summary>Owner #299: Play on a song you don't have that cannot be got must not act like Next.</summary>
+    [AvaloniaFact]
+    public async Task ClickedSongThatCannotBeGot_SaysSo_InsteadOfSkippingToTheNext()
+    {
+        using var f = new Preview(); await f.Load(onlyRemote: true);
+        f.Player.ReplaceQueueAndPlay([Local("Old")], 0);
+        var notices = new List<string>();
+        f.Player.MissingTracksNotice += (_, text) => notices.Add(text);
+        await f.Page.PlayCatalogSongCommand.ExecuteAsync((ArtistCatalogSong)f.Page.Rows[0]);
+
+        f.Source.Pending["spotify:a"].SetException(new IOException("no bot has it"));
+        await Until(() => notices.Count == 1);
+        for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(5); }
+
+        Assert.Contains("First", notices[0]);
+        Assert.Equal([("spotify:a", false)], f.Source.Asked);   // the next song was not started in its place
+        Assert.Equal("Old", f.Player.CurrentTrack!.Title);
+        Assert.False(f.Player.IsPreparingOnlinePlayback);
+    }
+
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]

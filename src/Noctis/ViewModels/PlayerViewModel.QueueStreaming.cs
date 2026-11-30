@@ -23,6 +23,8 @@ public partial class PlayerViewModel
 
     /// <summary>The stand-in being fetched to play (its song left the queue; the song before it was already put in History).</summary>
     private Track? _preparingStandIn;
+    /// <summary>The song not on this computer that the user pressed Play on, until it plays or fails (owner #299).</summary>
+    private Track? _clickedStandIn;
     private readonly Dictionary<string, PendingStream> _askedAhead = new(StringComparer.Ordinal);
     private bool _aheadPosted, _streamingWired;
     private IOnlineMusicSearch? _streamingSource;
@@ -91,6 +93,7 @@ public partial class PlayerViewModel
             if (stop.IsCancellationRequested || !ReferenceEquals(_onlinePlay, stop)) return;
             _onlinePlay = null;
             _queueStreamFailures = 0;
+            if (ReferenceEquals(_clickedStandIn, standIn)) _clickedStandIn = null;
             var real = _library.Tracks.FirstOrDefault(t => t.Id == track.Id) ?? track;
             if (_resumeTrackId == standIn.Id) _resumeTrackId = real.Id;
             SwapStandIn(standIn, real);
@@ -113,6 +116,15 @@ public partial class PlayerViewModel
             {
                 _onlinePlay = null;
                 IsPreparingOnlinePlayback = false;
+                // Owner #299: the song the user pressed Play on stays where it is: going on to the next one made the click
+                // behave like the Next button. What is queued after it stays.
+                if (ReferenceEquals(_clickedStandIn, standIn))
+                {
+                    _clickedStandIn = null;
+                    if (!pending.Source.CanDownload && !_askedSignIn) { _askedSignIn = true; pending.Source.RequestSignIn(); }
+                    MissingTracksNotice?.Invoke(this, $"Couldn't get \"{pending.Song.Title}\"");
+                    return;
+                }
                 if (!pending.Source.CanDownload || ++_queueStreamFailures >= 3)
                 {
                     DropStandIns();
