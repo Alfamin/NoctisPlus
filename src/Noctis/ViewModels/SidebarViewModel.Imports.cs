@@ -6,6 +6,9 @@ public partial class SidebarViewModel
 {
     /// <summary>Imports ordered references, including repeated positions, through the
     /// native playlist owner. A later fill never overwrites a user's playlist edits.</summary>
+    private static bool StartsWith(IReadOnlyList<Guid> ids, IReadOnlyList<Guid> start)
+        => ids.Count >= start.Count && ids.Take(start.Count).SequenceEqual(start);
+
     internal async Task ApplyImportedPlaylistAsync(Guid id, string name, string description,
         IReadOnlyList<Guid> tracks, bool create, IReadOnlyList<Guid> expected, IReadOnlyList<Guid>? remappedExpected = null)
     {
@@ -18,9 +21,16 @@ public partial class SidebarViewModel
             throw new InvalidOperationException("PLAYLIST_EDITED: Automatic filling stopped because this became a smart playlist.");
         var oldIds = playlist.TrackIds.ToList();
         if (!added && oldIds.SequenceEqual(tracks)) return; // native save succeeded before an import checkpoint failed
-        if (!added && (playlist.Description != description || !oldIds.SequenceEqual(expected) &&
-            (remappedExpected is null || !oldIds.SequenceEqual(remappedExpected))))
-            throw new InvalidOperationException("PLAYLIST_EDITED: You changed this playlist or its order. Automatic filling stopped to preserve your edits.");
+        // Owner #297: songs added at the end are not an edit of the imported list; they are kept after it.
+        var kept = new List<Guid>();
+        if (!added)
+        {
+            var imported = StartsWith(oldIds, expected) ? expected
+                : remappedExpected is not null && StartsWith(oldIds, remappedExpected) ? remappedExpected : null;
+            if (playlist.Description != description || imported is null)
+                throw new InvalidOperationException("PLAYLIST_EDITED: You changed this playlist or its order. Automatic filling stopped to preserve your edits.");
+            kept = oldIds.Skip(imported.Count).Where(extra => !tracks.Contains(extra)).ToList();
+        }
         if (_library.IsScanning || _library.IsPublishingPartial)
             throw new IOException("LIBRARY_SCANNING: Noctis is still scanning. Wait for it to finish, then check the library again.");
         var available = _library.AllTracks.Where(t => !t.IsRemoteStream && File.Exists(t.FilePath)).Select(t => t.Id).ToHashSet();
@@ -30,7 +40,7 @@ public partial class SidebarViewModel
         var nav = PlaylistItems.FirstOrDefault(n => n.PlaylistId == id);
         try
         {
-            playlist.TrackIds = tracks.ToList();
+            playlist.TrackIds = tracks.Concat(kept).ToList();
             playlist.ModifiedAt = DateTime.UtcNow;
             if (added)
             {

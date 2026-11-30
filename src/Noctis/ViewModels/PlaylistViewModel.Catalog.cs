@@ -101,6 +101,8 @@ public partial class PlaylistViewModel
                 if (filter is null || row is ArtistCatalogSong s && filter.Matches(CatalogTrack(s))) result.Add(row);
             }
         }
+        // Owner #297: songs the user added themselves are not in the import's list; they follow it, in the playlist's order.
+        result.AddRange(Tracks.Where(track => local.TryGetValue(track.Id, out var left) && left.Count > 0 && left.Dequeue() is not null));
         // Preserve native sorting across BOTH kinds of song. Manual is exact source order, duplicates included.
         if (SortMode != PlaylistSortMode.Manual)
         {
