@@ -5,6 +5,7 @@
              xmlns:m="using:Noctis.Models"
              xmlns:svc="using:Noctis.Services"
              xmlns:ctrl="using:Noctis.Controls"
+             xmlns:conv="using:Noctis.Converters"
              xmlns:helpers="using:Noctis.Helpers"
              x:Class="Noctis.Views.ArtistDetailView"
              x:DataType="vm:ArtistDetailViewModel"
@@ -13,6 +14,14 @@
              ClipToBounds="True">
 
     <UserControl.Styles>
+        <!-- The page scrolls under its scroll bar instead of beside it, so the hero (art, video)
+             reaches the window's right edge: with persistent bars Fluent gives the bar its own
+             16px column, which cut the hero short there (a strip of bare page down its side).
+             PageContent's right margin keeps everything else where it was; the hero and the
+             fade under it take the 16px back. -->
+        <Style Selector="ScrollViewer#PageScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
+            <Setter Property="Grid.ColumnSpan" Value="2"/>
+        </Style>
         <!-- Rank numerals: the theme's text colour at full strength (white on dark, ink on
              light) — no podium tints, no dimming (user ask 09-13). -->
         <Style Selector="TextBlock.rank-num">
@@ -154,48 +163,44 @@
             <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextExactBrush}" />
         </Style>
-        <!-- Tab strip under the hero: plain labels, the selected one bright with an
-             accent underline (reference: Overview · Albums · Singles & EPs · Songs · Similar). -->
+        <!-- Tab strip under the hero (owner 11-26): pills in the "See all" family instead of
+             labels over an underline. The selected tab is a solid accent pill exactly like
+             See all (fill, text, border, size); the others are quiet chip pills that brighten
+             under the pointer. The fill and text colour glide between states. -->
         <Style Selector="Button.page-tab">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="2,10,2,0" />
+            <Setter Property="Background" Value="{DynamicResource ChipBackground}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,5" />
             <Setter Property="MinHeight" Value="0" />
-            <Setter Property="CornerRadius" Value="0" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="RenderTransform" Value="scale(1)" />
             <Setter Property="Transitions">
                 <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                    <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                    <BrushTransition Property="Foreground" Duration="0:0:0.15" Easing="CubicEaseOut" />
                 </Transitions>
             </Setter>
         </Style>
         <Style Selector="Button.page-tab:pointerover">
             <Setter Property="RenderTransform" Value="scale(1)" />
-            <Setter Property="Opacity" Value="0.9" />
+            <Setter Property="Background" Value="{DynamicResource ChipHoverBackground}" />
         </Style>
-        <Style Selector="Button.page-tab:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.page-tab:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
+        <Style Selector="Button.page-tab:pointerover /template/ ContentPresenter, Button.page-tab:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+            <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
         </Style>
         <Style Selector="Button.page-tab.selected">
-            <Setter Property="Opacity" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
         </Style>
-        <Style Selector="Button.page-tab Border.tab-underline">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.page-tab.selected Border.tab-underline">
-            <Setter Property="Opacity" Value="1" />
+        <Style Selector="Button.page-tab.selected:pointerover, Button.page-tab.selected:pressed">
+            <Setter Property="Background" Value="{DynamicResource AccentColorBrushDark1}" />
         </Style>
         <!-- Tab pages: incoming page fades in with a short upward glide (Settings recipe). -->
         <Style Selector="StackPanel.tab-page">
@@ -460,7 +465,7 @@
             <Button Classes="album-tile"
                     AutomationProperties.Name="{Binding Name}"
                     Focusable="False"
-                    MinHeight="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileHeight}"
+                    MinHeight="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileMinHeight}"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top"
                     Command="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).OpenAlbumCommand}"
@@ -468,9 +473,11 @@
                     ContextRequested="OnAlbumTileContextRequested">
                 <!-- Right-click / dots: one shared v2 menu built in code (OnAlbumTileContextRequested). -->
 
-                <Grid RowDefinitions="Auto,64"
+                <!-- A fixed two-line height in the row grids; with Masonry (GitHub #259) the card is
+                     as tall as its caption (TileFixedHeight = NaN). -->
+                <Grid RowDefinitions="Auto,Auto"
                       Width="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileArtworkSize}"
-                      Height="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileHeight}">
+                      Height="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileFixedHeight}">
                     <Border Width="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileArtworkSize}"
                             Height="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).TileArtworkSize}"
                             CornerRadius="6"
@@ -542,7 +549,7 @@
                                                            Opacity="0.55"
                                                            TextTrimming="CharacterEllipsis"
                                                            MaxLines="1"
-                                                           Text="{Binding ReleaseKindYearLine}" />
+                                                           Text="{Binding KindCardCaption}" />
                                                 <Panel Grid.Column="1" Classes="heart-sub" VerticalAlignment="Center" Margin="6,0,0,0">
                                                     <ctrl:HeartIcon Size="14" ShowWhenOff="False" IsFavorite="{Binding HasFavoriteTrack}" />
                                                 </Panel>
@@ -778,51 +785,99 @@
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto"
                   SizeChanged="OnPageScrollViewerSizeChanged">
-        <StackPanel x:Name="PageContent" Margin="0,0,0,115">
+        <StackPanel x:Name="PageContent" Margin="0,0,16,115">
 
             <!-- ── Hero ─────────────────────────────────────────────── -->
-            <Grid x:Name="Hero" Height="400" ClipToBounds="True">
+            <Grid x:Name="Hero" Height="400" Margin="0,0,-16,0" ClipToBounds="True">
                 <!-- Colour wash from the backdrop art's edge colour (VM, off-thread): the
                      ground when there is no portrait, and what shows through the fades. -->
                 <Border Background="{Binding HeroBackgroundBrush}" />
-                <!-- Backdrop: the portrait (else the newest cover) as an abstract glow,
-                     heavy blur, zoomed past the frame, faint, so the band is never a
-                     flat slab. Before 09-15 the sharp portrait itself was stretched across
-                     the whole band: a 1800px square blown up to the window width and
-                     centre-cropped to a 400px strip, i.e. a soft close-up of the eyes. -->
-                <ctrl:CachedImage SourcePath="{Binding HeroArtPath}"
-                                  DecodeWidth="512"
-                                  Stretch="UniformToFill"
-                                  Opacity="0.45">
-                    <ctrl:CachedImage.Effect>
-                        <BlurEffect Radius="130" />
-                    </ctrl:CachedImage.Effect>
-                    <ctrl:CachedImage.RenderTransform>
-                        <ScaleTransform ScaleX="1.7" ScaleY="1.7" />
-                    </ctrl:CachedImage.RenderTransform>
-                </ctrl:CachedImage>
-                <!-- Portrait: the whole photo, sharp and uncropped, at the band's height on
-                     the right (1800px source scaled DOWN to 400 logical px, so it stays
-                     crisp at any DPI). Its left edge dissolves into the blurred backdrop;
-                     the page-background fade below dissolves its bottom into the sections. -->
-                <ctrl:CachedImage SourcePath="{Binding ImagePath}"
-                                  DecodeWidth="1024"
-                                  PixelExact="True"
-                                  Stretch="Uniform"
-                                  Width="400" Height="400"
-                                  HorizontalAlignment="Right"
-                                  VerticalAlignment="Top"
-                                  RenderOptions.BitmapInterpolationMode="HighQuality"
-                                  IsVisible="{Binding HasImage}">
-                    <ctrl:CachedImage.OpacityMask>
-                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                            <GradientStop Color="#00000000" Offset="0" />
-                            <GradientStop Color="#FF000000" Offset="0.45" />
-                        </LinearGradientBrush>
-                    </ctrl:CachedImage.OpacityMask>
-                </ctrl:CachedImage>
+                <!-- The still art (blurred glow + portrait). Settings › Artwork › Artist videos:
+                     it stays up until the video's first frame is on screen, then cross-fades to
+                     it (code-behind, ~250 ms), and comes back when the video goes. -->
+                <Panel x:Name="HeroStills">
+                    <Panel.Transitions>
+                        <Transitions>
+                            <DoubleTransition Property="Opacity" Duration="0:0:0.25" Easing="CubicEaseOut" />
+                        </Transitions>
+                    </Panel.Transitions>
+                    <!-- Backdrop: the portrait (else the newest cover) as an abstract glow,
+                         heavy blur, zoomed past the frame, faint, so the band is never a
+                         flat slab. Before 09-15 the sharp portrait itself was stretched across
+                         the whole band: a 1800px square blown up to the window width and
+                         centre-cropped to a 400px strip, i.e. a soft close-up of the eyes. -->
+                    <ctrl:CachedImage SourcePath="{Binding HeroArtPath}"
+                                      DecodeWidth="512"
+                                      Stretch="UniformToFill"
+                                      Opacity="0.45">
+                        <ctrl:CachedImage.Effect>
+                            <BlurEffect Radius="130" />
+                        </ctrl:CachedImage.Effect>
+                        <ctrl:CachedImage.RenderTransform>
+                            <ScaleTransform ScaleX="1.7" ScaleY="1.7" />
+                        </ctrl:CachedImage.RenderTransform>
+                    </ctrl:CachedImage>
+                    <!-- Portrait: the whole photo, sharp and uncropped, at the band's height on
+                         the right (1800px source scaled DOWN to 400 logical px, so it stays
+                         crisp at any DPI). Its left edge dissolves into the blurred backdrop;
+                         the page-background fade below dissolves its bottom into the sections. -->
+                    <ctrl:CachedImage SourcePath="{Binding ImagePath}"
+                                      DecodeWidth="1024"
+                                      PixelExact="True"
+                                      Stretch="Uniform"
+                                      Width="400" Height="400"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Top"
+                                      RenderOptions.BitmapInterpolationMode="HighQuality">
+                        <!-- Held back while a cached video is about to play (ArtistVideoPending):
+                             the portrait showed for a moment before the video's first frame. -->
+                        <ctrl:CachedImage.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasImage" />
+                                <Binding Path="!ArtistVideoPending" />
+                            </MultiBinding>
+                        </ctrl:CachedImage.IsVisible>
+                        <ctrl:CachedImage.OpacityMask>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                <GradientStop Color="#00000000" Offset="0" />
+                                <GradientStop Color="#FF000000" Offset="0.45" />
+                            </LinearGradientBrush>
+                        </ctrl:CachedImage.OpacityMask>
+                    </ctrl:CachedImage>
+                </Panel>
+                <!-- The artist's Apple Music motion video, muted and looping, across the whole
+                     band under the darkening gradients and the fade below. Paused while the hero
+                     is mostly scrolled away, the Settings sheet covers the page or the window is
+                     in the background (code-behind); holds while another video backdrop plays
+                     (Priority 0: the lyrics videos go first); stopped as too slow on a slow machine;
+                     stopped
+                     when the page is left (the VM clears the path) or the window is minimized. -->
+                <ctrl:VideoBackdrop x:Name="HeroVideo"
+                                    LogName="ArtistVideo"
+                                    Priority="0"
+                                    StopWhenSlow="True"
+                                    MaxFps="30"
+                                    Source="{Binding ArtistVideoPath}"
+                                    IsActive="{Binding HasArtistVideo}"
+                                    IsVisible="{Binding HasArtistVideo}"
+                                    Stretch="UniformToFill"
+                                    IsHitTestVisible="False"
+                                    Opacity="0">
+                    <ctrl:VideoBackdrop.Transitions>
+                        <Transitions>
+                            <DoubleTransition Property="Opacity" Duration="0:0:0.25" Easing="CubicEaseOut" />
+                        </Transitions>
+                    </ctrl:VideoBackdrop.Transitions>
+                </ctrl:VideoBackdrop>
                 <Rectangle Fill="#30000000" />
-                <Rectangle IsVisible="{Binding HasImage}">
+                <!-- Left-side darkening: behind the name over the portrait, and over the video. -->
+                <Rectangle>
+                    <Rectangle.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                            <Binding Path="HasImage" />
+                            <Binding Path="HasArtistVideo" />
+                        </MultiBinding>
+                    </Rectangle.IsVisible>
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
                             <GradientStop Color="#A6000000" Offset="0" />
@@ -831,14 +886,25 @@
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
-                <Border Background="{DynamicResource AppMainBackground}">
-                    <Border.OpacityMask>
-                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                            <GradientStop Color="#00000000" Offset="0.4" />
-                            <GradientStop Color="#B0000000" Offset="0.82" />
-                            <GradientStop Color="#FF000000" Offset="1" />
-                        </LinearGradientBrush>
-                    </Border.OpacityMask>
+                <!-- Fade into the page: the page colour as a gradient (code-behind, HeroFadeBrush),
+                     not an OpacityMask, which redrew an offscreen layer with every video frame. -->
+                <Border x:Name="HeroPageFade" IsHitTestVisible="False" />
+                <!-- The artist's video is being looked up or downloaded (IsArtistVideoLoading):
+                     a small mark in the hero's top right corner, gone when it plays or there
+                     turns out to be none. -->
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,16,20,0" Padding="10,6,12,6" CornerRadius="14"
+                        Background="#66000000"
+                        IsHitTestVisible="False"
+                        IsVisible="{Binding IsArtistVideoLoading}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ctrl:LoadingSpinner Width="13" Height="13" VerticalAlignment="Center"
+                                             Foreground="#E6FFFFFF"
+                                             IsActive="{Binding IsArtistVideoLoading}" />
+                        <TextBlock Text="{loc:T ArtistDetail.ArtistVideoLoading}"
+                                   FontSize="12" FontWeight="SemiBold" Foreground="#E6FFFFFF"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
                 </Border>
 
                 <Grid ColumnDefinitions="*"
@@ -947,7 +1013,7 @@
                                 <ctrl:HeartIcon IsFavorite="{Binding IsFavorite}"
                                                     Glyph="{StaticResource StarIcon}"
                                                     Size="18"
-                                                    OnBrush="{DynamicResource AccentColorBrush}"
+                                                    OnBrush="{DynamicResource StarGoldBrush}"
                                                     OffOpacity="0.7"
                                                     OutlineWhenOff="False"
                                                     ZoomOnToggle="True" />
@@ -1024,6 +1090,15 @@
                                                 <ctrl:LineIcon Classes="mv2-icon" Data="{StaticResource MenuLineSearch}"/>
                                             </MenuItem.Icon>
                                         </MenuItem>
+                                        <!-- Settings › Artwork › Artist videos: one click for a wrong (or unwanted)
+                                             video; it is not fetched again for this artist. -->
+                                        <MenuItem Header="{loc:T ArtistDetail.RemoveArtistVideo}"
+                                                  Command="{Binding RemoveArtistVideoCommand}"
+                                                  IsVisible="{Binding CanRemoveArtistVideo}">
+                                            <MenuItem.Icon>
+                                                <ctrl:LineIcon Classes="mv2-icon" Data="{StaticResource MenuLineVideo}"/>
+                                            </MenuItem.Icon>
+                                        </MenuItem>
                                         <MenuItem Header="{loc:T ArtistDetail.RemovePicture}" Classes="danger" Click="OnRemovePictureClick"
                                                   IsVisible="{Binding HasImage}">
                                             <MenuItem.Icon>
@@ -1075,78 +1150,55 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
+            <!-- See-through page (Liquid Glass, Smoke): the hero ends in the opaque page colour;
+                 this takes that colour back out over the first rows below it, behind the tabs
+                 (code-behind, HeroAfterFadeBrush; no brush on an opaque page). Takes no room. -->
+            <Panel Height="0" Margin="0,0,-16,0">
+                <Border x:Name="HeroAfterFade" Height="180" VerticalAlignment="Top" IsHitTestVisible="False" />
+            </Panel>
 
             <!-- ── Tabs ─────────────────────────────────────────────── -->
             <StackPanel Margin="32,2,32,0">
-                <StackPanel Orientation="Horizontal" Spacing="26">
+                <StackPanel Orientation="Horizontal" Spacing="6">
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabOverview}"
                             Command="{Binding SelectTabCommand}" CommandParameter="overview"
                             AutomationProperties.Name="{loc:T ArtistDetail.Overview}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.Overview}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.Overview}" />
                     </Button>
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabAlbums}"
                             Command="{Binding SelectTabCommand}" CommandParameter="albums"
                             AutomationProperties.Name="{loc:T ArtistDetail.Albums}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.Albums}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.Albums}" />
                     </Button>
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabSingles}"
                             Command="{Binding SelectTabCommand}" CommandParameter="singles"
                             AutomationProperties.Name="{loc:T ArtistDetail.SinglesEPs}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.SinglesEPs}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.SinglesEPs}" />
                     </Button>
                     <!-- Live Albums / Compilations (GitHub #122): only for an artist who has any. -->
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabLive}"
                             Command="{Binding SelectTabCommand}" CommandParameter="live"
                             IsVisible="{Binding ShowLiveTab}"
                             AutomationProperties.Name="{loc:T ArtistDetail.LiveAlbums}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.LiveAlbums}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.LiveAlbums}" />
                     </Button>
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabCompilations}"
                             Command="{Binding SelectTabCommand}" CommandParameter="compilations"
                             IsVisible="{Binding ShowCompilationsTab}"
                             AutomationProperties.Name="{loc:T ArtistDetail.Compilations}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.Compilations}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.Compilations}" />
                     </Button>
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabSongs}"
                             Command="{Binding SelectTabCommand}" CommandParameter="songs"
                             AutomationProperties.Name="{loc:T ArtistDetail.Songs}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.Songs}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.Songs}" />
                     </Button>
                     <Button Classes="page-tab" Classes.selected="{Binding IsTabSimilar}"
                             Command="{Binding SelectTabCommand}" CommandParameter="similar"
                             AutomationProperties.Name="{loc:T ArtistDetail.SimilarArtists}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:T ArtistDetail.SimilarArtists}" />
-                            <Border Classes="tab-underline" Height="2" Margin="0,9,0,0" CornerRadius="1"
-                                    Background="{DynamicResource AccentColorBrush}" />
-                        </StackPanel>
+                        <TextBlock Text="{loc:T ArtistDetail.SimilarArtists}" />
                     </Button>
                 </StackPanel>
-                <Border Height="1" Background="{DynamicResource ChipBackground}" />
             </StackPanel>
 
             <!-- ── Overview ─────────────────────────────────────────── -->
@@ -1454,13 +1506,26 @@
                 <!-- Appears On: albums the artist is only featured on -->
                 <StackPanel Margin="32,26,32,0" Spacing="8" IsVisible="{Binding HasAppearsOn}">
                     <TextBlock Text="{loc:T ArtistDetail.Appears}" Classes="section-title" Margin="2,0,0,2" />
-                    <ItemsControl ItemsSource="{Binding AppearsOn}" ItemTemplate="{StaticResource AlbumTile}">
+                    <ItemsControl ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding !UseMasonry}">
+                        <ItemsControl.ItemsSource>
+                            <MultiBinding Converter="{x:Static conv:UnlessMasonryConverter.Instance}">
+                                <Binding Path="UseMasonry" />
+                                <Binding Path="AppearsOn" />
+                            </MultiBinding>
+                        </ItemsControl.ItemsSource>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Columns="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).GridColumns}" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    <ctrl:MasonryAlbumPanel x:Name="AppearsOnMasonry"
+                                            IsVisible="{Binding UseMasonry}"
+                                            Albums="{Binding AppearsOn}"
+                                            Columns="{Binding GridColumns}"
+                                            ArtworkSize="{Binding TileArtworkSize}"
+                                            Spacing="2"
+                                            ItemTemplate="{StaticResource AlbumTile}" />
                 </StackPanel>
             </StackPanel>
 
@@ -1524,13 +1589,33 @@
                                     CaseStyle="{Binding CarouselStyle}"
                                     CenterAlbum="{Binding CarouselCenterAlbum}"
                                     OpenCommand="{Binding OpenAlbumCommand}" />
-                <ItemsControl ItemsSource="{Binding AlbumReleases}" ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding ShowAlbumsGrid}">
+                <ItemsControl ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding ShowAlbumsGrid}">
+                    <ItemsControl.ItemsSource>
+                        <MultiBinding Converter="{x:Static conv:UnlessMasonryConverter.Instance}">
+                            <Binding Path="UseMasonry" />
+                            <Binding Path="AlbumReleases" />
+                        </MultiBinding>
+                    </ItemsControl.ItemsSource>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).GridColumns}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
+                <!-- Masonry (GitHub #259): the same releases stacked by their real height. -->
+                <ctrl:MasonryAlbumPanel x:Name="AlbumsMasonry"
+                                        Albums="{Binding AlbumReleases}"
+                                        Columns="{Binding GridColumns}"
+                                        ArtworkSize="{Binding TileArtworkSize}"
+                                        Spacing="2"
+                                        ItemTemplate="{StaticResource AlbumTile}">
+                    <ctrl:MasonryAlbumPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="ShowAlbumsGrid" />
+                            <Binding Path="UseMasonry" />
+                        </MultiBinding>
+                    </ctrl:MasonryAlbumPanel.IsVisible>
+                </ctrl:MasonryAlbumPanel>
                 <TextBlock Text="{loc:T ArtistDetail.NoReleasesMatch}" FontSize="13" Opacity="0.5" Margin="2,4,0,0"><TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!HasAlbums" /><Binding Path="!IsCatalogLoading" /><Binding Path="!IsCatalogSongsLoading" /></MultiBinding></TextBlock.IsVisible></TextBlock>
             </StackPanel>
 
@@ -1565,14 +1650,59 @@
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
+                    <!-- Grid / carousel, like the Albums tab (Discord 11-24): this tab keeps its own choice. -->
+                    <Button Classes="grey-pill"
+                            Width="34" Height="34"
+                            Padding="0"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            VerticalAlignment="Center"
+                            Cursor="Hand"
+                            ToolTip.Tip="{Binding SinglesViewToggleLabel}"
+                            AutomationProperties.Name="{Binding SinglesViewToggleLabel}"
+                            IsVisible="{Binding IsCarouselAvailable}"
+                            Command="{Binding ToggleSinglesViewCommand}">
+                        <Panel>
+                            <PathIcon Data="{StaticResource AlbumCarouselIcon}" Width="16" Height="16"
+                                      IsVisible="{Binding !IsSinglesCarousel}" />
+                            <PathIcon Data="{StaticResource GridViewIcon}" Width="16" Height="16"
+                                      IsVisible="{Binding IsSinglesCarousel}" />
+                        </Panel>
+                    </Button>
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding SingleReleases}" ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding HasSingles}">
+                <ctrl:AlbumCarousel Height="440"
+                                    FocusOnShow="False"
+                                    IsVisible="{Binding ShowSinglesCarousel}"
+                                    Albums="{Binding SingleReleases}"
+                                    CaseStyle="{Binding CarouselStyle}"
+                                    CenterAlbum="{Binding SinglesCarouselCenterAlbum}"
+                                    OpenCommand="{Binding OpenAlbumCommand}" />
+                <ItemsControl ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding ShowSinglesGrid}">
+                    <ItemsControl.ItemsSource>
+                        <MultiBinding Converter="{x:Static conv:UnlessMasonryConverter.Instance}">
+                            <Binding Path="UseMasonry" />
+                            <Binding Path="SingleReleases" />
+                        </MultiBinding>
+                    </ItemsControl.ItemsSource>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).GridColumns}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
+                <ctrl:MasonryAlbumPanel x:Name="SinglesMasonry"
+                                        Albums="{Binding SingleReleases}"
+                                        Columns="{Binding GridColumns}"
+                                        ArtworkSize="{Binding TileArtworkSize}"
+                                        Spacing="2"
+                                        ItemTemplate="{StaticResource AlbumTile}">
+                    <ctrl:MasonryAlbumPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="ShowSinglesGrid" />
+                            <Binding Path="UseMasonry" />
+                        </MultiBinding>
+                    </ctrl:MasonryAlbumPanel.IsVisible>
+                </ctrl:MasonryAlbumPanel>
                 <TextBlock Text="{loc:T ArtistDetail.NoReleasesMatch}" FontSize="13" Opacity="0.5" Margin="2,4,0,0"><TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!HasSingles" /><Binding Path="!IsCatalogLoading" /><Binding Path="!IsCatalogSongsLoading" /></MultiBinding></TextBlock.IsVisible></TextBlock>
             </StackPanel>
 
@@ -1606,14 +1736,59 @@
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
+                    <!-- Grid / carousel, like the Albums tab (Discord 11-24): this tab keeps its own choice. -->
+                    <Button Classes="grey-pill"
+                            Width="34" Height="34"
+                            Padding="0"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            VerticalAlignment="Center"
+                            Cursor="Hand"
+                            ToolTip.Tip="{Binding LiveViewToggleLabel}"
+                            AutomationProperties.Name="{Binding LiveViewToggleLabel}"
+                            IsVisible="{Binding IsCarouselAvailable}"
+                            Command="{Binding ToggleLiveViewCommand}">
+                        <Panel>
+                            <PathIcon Data="{StaticResource AlbumCarouselIcon}" Width="16" Height="16"
+                                      IsVisible="{Binding !IsLiveCarousel}" />
+                            <PathIcon Data="{StaticResource GridViewIcon}" Width="16" Height="16"
+                                      IsVisible="{Binding IsLiveCarousel}" />
+                        </Panel>
+                    </Button>
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding LiveReleases}" ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding HasLive}">
+                <ctrl:AlbumCarousel Height="440"
+                                    FocusOnShow="False"
+                                    IsVisible="{Binding ShowLiveCarousel}"
+                                    Albums="{Binding LiveReleases}"
+                                    CaseStyle="{Binding CarouselStyle}"
+                                    CenterAlbum="{Binding LiveCarouselCenterAlbum}"
+                                    OpenCommand="{Binding OpenAlbumCommand}" />
+                <ItemsControl ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding ShowLiveGrid}">
+                    <ItemsControl.ItemsSource>
+                        <MultiBinding Converter="{x:Static conv:UnlessMasonryConverter.Instance}">
+                            <Binding Path="UseMasonry" />
+                            <Binding Path="LiveReleases" />
+                        </MultiBinding>
+                    </ItemsControl.ItemsSource>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).GridColumns}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
+                <ctrl:MasonryAlbumPanel x:Name="LiveMasonry"
+                                        Albums="{Binding LiveReleases}"
+                                        Columns="{Binding GridColumns}"
+                                        ArtworkSize="{Binding TileArtworkSize}"
+                                        Spacing="2"
+                                        ItemTemplate="{StaticResource AlbumTile}">
+                    <ctrl:MasonryAlbumPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="ShowLiveGrid" />
+                            <Binding Path="UseMasonry" />
+                        </MultiBinding>
+                    </ctrl:MasonryAlbumPanel.IsVisible>
+                </ctrl:MasonryAlbumPanel>
                 <TextBlock Text="{loc:T ArtistDetail.NoReleasesMatch}" FontSize="13" Opacity="0.5" Margin="2,4,0,0"><TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!HasLive" /><Binding Path="!IsCatalogLoading" /><Binding Path="!IsCatalogSongsLoading" /></MultiBinding></TextBlock.IsVisible></TextBlock>
             </StackPanel>
 
@@ -1648,13 +1823,32 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding CompilationReleases}" ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding HasCompilations}">
+                <ItemsControl ItemTemplate="{StaticResource AlbumTile}" IsVisible="{Binding HasCompilations}">
+                    <ItemsControl.ItemsSource>
+                        <MultiBinding Converter="{x:Static conv:UnlessMasonryConverter.Instance}">
+                            <Binding Path="UseMasonry" />
+                            <Binding Path="CompilationReleases" />
+                        </MultiBinding>
+                    </ItemsControl.ItemsSource>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="{Binding $parent[UserControl].((vm:ArtistDetailViewModel)DataContext).GridColumns}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
+                <ctrl:MasonryAlbumPanel x:Name="CompilationsMasonry"
+                                        Albums="{Binding CompilationReleases}"
+                                        Columns="{Binding GridColumns}"
+                                        ArtworkSize="{Binding TileArtworkSize}"
+                                        Spacing="2"
+                                        ItemTemplate="{StaticResource AlbumTile}">
+                    <ctrl:MasonryAlbumPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="HasCompilations" />
+                            <Binding Path="UseMasonry" />
+                        </MultiBinding>
+                    </ctrl:MasonryAlbumPanel.IsVisible>
+                </ctrl:MasonryAlbumPanel>
                 <TextBlock Text="{loc:T ArtistDetail.NoReleasesMatch}" FontSize="13" Opacity="0.5" Margin="2,4,0,0"><TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!HasCompilations" /><Binding Path="!IsCatalogLoading" /><Binding Path="!IsCatalogSongsLoading" /></MultiBinding></TextBlock.IsVisible></TextBlock>
             </StackPanel>
 

@@ -123,6 +123,7 @@ public sealed partial class ArtistPageViewModel : MobilePage, ITintedPage
         _requestedArtist = artist;
         PhotoLoad = artist is null && _photo == null ? LoadPhotoAsync(_photoCts.Token) : Task.CompletedTask;
         LogoLoad = artist is null && _logo == null ? LoadLogoAsync(_photoCts.Token) : Task.CompletedTask;
+        BiographyLoad = artist is null ? LoadBiographyAsync(_photoCts.Token) : Task.CompletedTask;
         CatalogLoad = LoadArtistCatalogAsync();
     }
 
@@ -144,6 +145,18 @@ public sealed partial class ArtistPageViewModel : MobilePage, ITintedPage
 
     public bool HasLogo => Logo != null;
     public string? LogoPath => Logo?.Path;
+
+    /// <summary>The artist's biography (<see cref="ShellViewModel.ArtistBiographies"/>, Last.fm on
+    /// the phone), the album page's description paragraph for an artist; null hides it. Asked
+    /// once as the page opens.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBiography))]
+    private string? _biography;
+
+    public bool HasBiography => !string.IsNullOrEmpty(Biography);
+
+    /// <summary>The biography lookup started with the page; tests await it.</summary>
+    internal Task BiographyLoad { get; }
 
     /// <summary>Newest release first, then track order, then the artist's other songs: what Play plays.</summary>
     public IReadOnlyList<Track> Songs { get; private set; } = Array.Empty<Track>();
@@ -347,7 +360,40 @@ public sealed partial class ArtistPageViewModel : MobilePage, ITintedPage
         }
     }
 
-    private void OnRefreshed(object? sender, EventArgs e) => Rebuild();
+    private async Task LoadBiographyAsync(CancellationToken ct)
+    {
+        if (Shell.ArtistBiographies is not { } source || !LastFmArtistBiographies.IsLookupName(Name)) return;
+        try
+        {
+            var text = await source.GetBiographyAsync(Name, ct);
+            if (!ct.IsCancellationRequested) Biography = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+        catch (OperationCanceledException)
+        {
+            // The page closed first.
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Write("Artist", $"Biography failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>The paragraph (or its MORE) tapped: the whole text on the album description's
+    /// glass sheet, under the artist's picture and name.</summary>
+    [RelayCommand]
+    private void ShowBiography()
+    {
+        if (Biography is { Length: > 0 } text)
+            Shell.ShowAlbumNote(new AlbumNoteViewModel(Shell, Name, Loc.T("Mobile.Artist.Biography"), HeroArtworkPath, text));
+    }
+
+    // A heart or a download changes nothing the page shows (Top Songs ranks by plays). Rebuilding
+    // replaced every rail and card, so each tile was built again and blanked its cover.
+    private void OnRefreshed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(e, LibraryViewModel.FavouritesRefresh) || ReferenceEquals(e, LibraryViewModel.DownloadsRefresh)) return;
+        Rebuild();
+    }
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -381,7 +427,7 @@ public sealed partial class ArtistPageViewModel : MobilePage, ITintedPage
     [RelayCommand]
     private void Play()
     {
-        if (Songs.Count > 0 && CanPlayCatalog([Songs[0]])) Shell.Player.PlayTracks(Songs, 0, Name);
+        if (Songs.Count > 0 && CanPlayCatalog([Songs[0]])) Shell.Player.PlayAll(Songs, Name);
     }
 
     [RelayCommand]
@@ -427,7 +473,7 @@ public sealed partial class ArtistPageViewModel : MobilePage, ITintedPage
                 if (ReferenceEquals(Shell.CurrentPage, album)) album.PlayCommand.Execute(null);
             }
         }
-        else if (card is { Album.Tracks.Count: > 0 }) Shell.Player.PlayTracks(card.Album.Tracks, 0, card.Album.Name);
+        else if (card is { Album.EditionTracks.Count: > 0 }) Shell.Player.PlayAll(card.Album.EditionTracks, card.Album.Name);
     }
 
     [RelayCommand] private void OpenAlbums() => OpenRail("Nav.Albums", () => Albums);

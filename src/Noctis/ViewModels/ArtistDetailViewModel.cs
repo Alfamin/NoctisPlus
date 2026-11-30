@@ -312,6 +312,10 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
 
     private bool ShowsCarouselLayout => IsAlbumsCarousel && IsCarouselAvailable;
 
+    /// <summary>GitHub #259: the release grids (Albums, Singles &amp; EPs, Live Albums, Compilations,
+    /// Appears On) stack as Masonry when the Albums page's Masonry setting is on.</summary>
+    public bool UseMasonry => _settings?.AlbumGridMasonry ?? false;
+
     /// <summary>Case style, shared with the Albums page carousel (<see cref="SettingsViewModel.AlbumCarouselStyle"/>).</summary>
     [ObservableProperty] private AlbumCarouselStyle _carouselStyle = AlbumCarouselStyle.Cover;
 
@@ -326,15 +330,66 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
     [RelayCommand]
     private void ToggleAlbumsView() => IsAlbumsCarousel = !IsAlbumsCarousel;
 
+    // ── Singles & EPs / Live Albums tab layouts: the same grid-or-carousel choice as the
+    // Albums tab (Discord 11-24), each tab remembering its own for every artist. ──
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSinglesGrid))]
+    [NotifyPropertyChangedFor(nameof(ShowSinglesCarousel))]
+    [NotifyPropertyChangedFor(nameof(SinglesViewToggleLabel))]
+    private bool _isSinglesCarousel;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLiveGrid))]
+    [NotifyPropertyChangedFor(nameof(ShowLiveCarousel))]
+    [NotifyPropertyChangedFor(nameof(LiveViewToggleLabel))]
+    private bool _isLiveCarousel;
+
+    public string SinglesViewToggleLabel => Loc.T(IsSinglesCarousel ? "ArtistDetail.ShowGrid" : "ArtistDetail.ShowCarousel");
+    public string LiveViewToggleLabel => Loc.T(IsLiveCarousel ? "ArtistDetail.ShowGrid" : "ArtistDetail.ShowCarousel");
+
+    public bool ShowSinglesGrid => HasSingles && !(IsSinglesCarousel && IsCarouselAvailable);
+    public bool ShowSinglesCarousel => HasSingles && IsSinglesCarousel && IsCarouselAvailable;
+    public bool ShowLiveGrid => HasLive && !(IsLiveCarousel && IsCarouselAvailable);
+    public bool ShowLiveCarousel => HasLive && IsLiveCarousel && IsCarouselAvailable;
+
+    /// <summary>The single / live album each tab's carousel last centred.</summary>
+    [ObservableProperty] private Album? _singlesCarouselCenterAlbum;
+    [ObservableProperty] private Album? _liveCarouselCenterAlbum;
+
+    partial void OnIsSinglesCarouselChanged(bool value)
+    {
+        if (_settings != null) _settings.ArtistSinglesViewMode = value ? "carousel" : "grid";
+    }
+
+    partial void OnIsLiveCarouselChanged(bool value)
+    {
+        if (_settings != null) _settings.ArtistLiveViewMode = value ? "carousel" : "grid";
+    }
+
+    [RelayCommand]
+    private void ToggleSinglesView() => IsSinglesCarousel = !IsSinglesCarousel;
+
+    [RelayCommand]
+    private void ToggleLiveView() => IsLiveCarousel = !IsLiveCarousel;
+
     /// <summary>Re-reads the shared layout and style (a change made on another page while this
     /// one sat in history applies on the way back).</summary>
     private void AdoptAlbumsView()
     {
         if (_settings == null) return;
         IsAlbumsCarousel = _settings.ArtistAlbumsViewMode == "carousel";
+        IsSinglesCarousel = _settings.ArtistSinglesViewMode == "carousel";
+        IsLiveCarousel = _settings.ArtistLiveViewMode == "carousel";
         OnPropertyChanged(nameof(IsCarouselAvailable));
         OnPropertyChanged(nameof(ShowAlbumsGrid));
         OnPropertyChanged(nameof(ShowAlbumsCarousel));
+        OnPropertyChanged(nameof(ShowSinglesGrid));
+        OnPropertyChanged(nameof(ShowSinglesCarousel));
+        OnPropertyChanged(nameof(ShowLiveGrid));
+        OnPropertyChanged(nameof(ShowLiveCarousel));
+        OnPropertyChanged(nameof(UseMasonry));
+        OnPropertyChanged(nameof(TileFixedHeight));
+        OnPropertyChanged(nameof(TileMinHeight));
         CarouselStyle = AlbumCarouselStyles.Parse(_settings.AlbumCarouselStyle);
     }
 
@@ -457,7 +512,16 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
     private const double TileLabelHeight = 64;
     [ObservableProperty] private double _tileArtworkSize = 184;
     public double TileHeight => TileArtworkSize + TileLabelHeight;
-    partial void OnTileArtworkSizeChanged(double value) => OnPropertyChanged(nameof(TileHeight));
+    /// <summary>The tiles' fixed height in the row grids; Masonry cards size to their caption
+    /// (NaN / 0, GitHub #259). The Overview rows share the template.</summary>
+    public double TileFixedHeight => UseMasonry ? double.NaN : TileHeight;
+    public double TileMinHeight => UseMasonry ? 0 : TileHeight;
+    partial void OnTileArtworkSizeChanged(double value)
+    {
+        OnPropertyChanged(nameof(TileHeight));
+        OnPropertyChanged(nameof(TileFixedHeight));
+        OnPropertyChanged(nameof(TileMinHeight));
+    }
 
     public event EventHandler? BackRequested;
     public event EventHandler<Album>? AlbumOpened;
@@ -506,6 +570,9 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
         if (IsOverviewSimilarExpanded) _ = LoadSimilarAsync();
         // Noctis Plus: the online releases, after the caller had a chance to name the identity.
         Dispatcher.UIThread.Post(() => { if (_releasesStop is null) StartCatalog(); });
+        // Settings › Artwork › Artist videos: the page is on screen from construction.
+        WatchArtistVideoSettings();
+        StartArtistVideo();
 
         // A scan's progressive fill publishes only the tracks found SO FAR every 1.5 s, so
         // rebuilding on it shrank the lists mid-scan and re-ran Classify each time; the
@@ -522,6 +589,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
         // must follow the set, so re-derive the lists when favourites change anywhere.
         _favoritesChangedHandler = (_, _) => Dispatcher.UIThread.Post(ApplyLists);
         _library.FavoritesChanged += _favoritesChangedHandler;
+        if (_images != null) _images.CacheCleared += OnArtworkCacheCleared;
         // Top Songs and Most Played rank by plays, and a counted play raises no LibraryUpdated:
         // re-rank once the song is over (FinishedPlays), like Songs sorted by Plays.
         _finishedPlays = new FinishedPlays(player, finished =>
@@ -680,11 +748,19 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
                 _rebuildPending = false;
                 Rebuild();
             }
+            if (value && _portraitsPending)
+            {
+                _portraitsPending = false;
+                ReloadPortraits();
+            }
             // The tab sort is shared by every artist page: a pick made on another page
             // while this one sat in history applies on the way back.
             if (value && _settings != null) ReleaseSortMode = _settings.ArtistReleaseSortMode;
             if (value && _settings != null) IsOverviewSimilarExpanded = _settings.ArtistSimilarExpanded;
             if (value) AdoptAlbumsView();
+            // The hero's video plays only on the page on screen.
+            if (value) StartArtistVideo();
+            else StopArtistVideo();
         }
     }
 
@@ -826,9 +902,13 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
         OnPropertyChanged(nameof(ShowAlbumsGrid));
         OnPropertyChanged(nameof(ShowAlbumsCarousel));
         OnPropertyChanged(nameof(HasSingles));
+        OnPropertyChanged(nameof(ShowSinglesGrid));
+        OnPropertyChanged(nameof(ShowSinglesCarousel));
         OnPropertyChanged(nameof(HasOverviewAlbums));
         OnPropertyChanged(nameof(HasOverviewSingles));
         OnPropertyChanged(nameof(HasLive));
+        OnPropertyChanged(nameof(ShowLiveGrid));
+        OnPropertyChanged(nameof(ShowLiveCarousel));
         OnPropertyChanged(nameof(HasCompilations));
         OnPropertyChanged(nameof(HasOverviewLive));
         OnPropertyChanged(nameof(HasOverviewCompilations));
@@ -981,6 +1061,32 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
             {
                 if (artist.Id == Artist.Id) ImagePath = path;
             }));
+    }
+
+    private bool _portraitsPending;
+
+    /// <summary>
+    /// Settings › Clear Artwork Cache deleted the portraits. The page kept pointing at the
+    /// deleted file and showed the placeholder until it was opened again: the photo is now
+    /// looked up again, and so are the similar artists' photos. A page kept in history does
+    /// it once it is current again.
+    /// </summary>
+    private void OnArtworkCacheCleared(object? sender, EventArgs e)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            if (_cts.IsCancellationRequested) return;
+            if (_isActive) ReloadPortraits();
+            else _portraitsPending = true;
+        });
+
+    private void ReloadPortraits()
+    {
+        // The Artist object outlives the library update, and its path is the deleted file.
+        if (!string.IsNullOrEmpty(Artist.ImagePath) && !File.Exists(Artist.ImagePath))
+            Artist.ImagePath = null;
+        ImagePath = null;
+        ResolveImage();
+        ReloadSimilar();
     }
 
     partial void OnImagePathChanged(string? value)
@@ -1198,7 +1304,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
         // Owner #100: with the header toggle on, the artist's songs you don't have play too.
         var tracks = StreamingList(GetAllTracks()) ?? GetAllTracks();
         if (tracks.Count == 0) return;
-        _player.ReplaceQueueAndPlay(tracks, 0);
+        _player.WithSource(PlaySource.ForArtist(ArtistName)).PlayAll(tracks);
     }
 
     [RelayCommand]
@@ -1208,7 +1314,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
         if (tracks.Count == 0) return;
         // A song you have starts (no wait).
         var owned = tracks.Where(t => !t.IsPendingStream).ToList();
-        _player.PlayShuffled(tracks, first: owned.Count > 0 && owned.Count < tracks.Count ? owned[Random.Shared.Next(owned.Count)] : null);
+        _player.WithSource(PlaySource.ForArtist(ArtistName)).PlayShuffled(tracks, first: owned.Count > 0 && owned.Count < tracks.Count ? owned[Random.Shared.Next(owned.Count)] : null);
     }
 
     [RelayCommand]
@@ -1232,7 +1338,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
         if (album is { IsOnlineOnly: true }) { _ = OpenCatalogAlbumAsync(album); return; }
         if (album == null || album.Tracks.Count == 0) return;
         var tracks = album.EditionTracks.OrderBy(t => t.DiscNumber).ThenBy(t => t.TrackNumber).ToList();
-        _player.ReplaceQueueAndPlay(tracks, 0);
+        _player.WithSource(PlaySource.ForAlbum(album)).PlayAll(tracks);
     }
 
     /// <summary>Plays a row: the queue is the list the row came from — favourites when the
@@ -1256,7 +1362,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
             : RankPopular(_allSongs, string.Empty, 0).Select(r => r.Track).ToList();
         var index = songs.IndexOf(track);
         if (index < 0) { songs.Insert(0, track); index = 0; }
-        _player.ReplaceQueueAndPlay(songs, index);
+        _player.WithSource(PlaySource.ForArtist(ArtistName)).ReplaceQueueAndPlay(songs, index);
     }
 
     [RelayCommand]
@@ -1264,7 +1370,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
     {
         var songs = PopularSongs.Select(r => r.Track).ToList();
         if (songs.Count == 0) return;
-        _player.PlayShuffled(songs);
+        _player.WithSource(PlaySource.ForArtist(ArtistName)).PlayShuffled(songs);
     }
 
     [RelayCommand]
@@ -1272,7 +1378,7 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
     {
         var songs = _allSongs.Where(t => t.IsFavorite).ToList();
         if (songs.Count == 0) return;
-        _player.PlayShuffled(songs);
+        _player.WithSource(PlaySource.ForArtist(ArtistName)).PlayShuffled(songs);
     }
 
     [RelayCommand]
@@ -1452,11 +1558,14 @@ public partial class ArtistDetailViewModel : ViewModelBase, ISearchable, IDispos
     {
         DisposeCatalogSongs();
         _releasesStop?.Cancel();
+        StopArtistVideo();
+        UnwatchArtistVideoSettings();
         _cts.Cancel();
         _cts.Dispose();
         _songsGeneration++; // stops an in-flight Songs-tab slice fill
         _library.LibraryUpdated -= _libraryUpdatedHandler;
         _library.FavoritesChanged -= _favoritesChangedHandler;
+        if (_images != null) _images.CacheCleared -= OnArtworkCacheCleared;
         _finishedPlays.Dispose();
     }
 }

@@ -33,6 +33,12 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
     /// <summary>The Ctrl-selection, for window shortcuts (GitHub #131 ReplayGain).</summary>
     public IReadOnlyList<Track> GetSelectedTracks() => TrackSelection.FromAlbums(_selectedAlbums);
 
+    /// <summary>A drag from a selected album carries every selected album, in grid order.</summary>
+    public IReadOnlyList<Track>? GetDragSelection(Control dragged, object? payload) =>
+        TrackSelection.DragSelection(payload, _selectedAlbums, _vm?.CarouselAlbums) is { } albums
+            ? TrackSelection.FromAlbums(albums)
+            : null;
+
     public LibraryAlbumsView()
     {
         InitializeComponent();
@@ -48,6 +54,35 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
         // Forward Ctrl+A from the window so it works without first clicking a tile.
         _ = new WindowKeyForwarder(this, OnViewKeyDown);
         MultiSelectHelper.KeepRowsUnselected(AlbumListBox);
+        AlbumsDock.PropertyChanged += (_, e) => { if (e.Property == MarginProperty) UpdateFirstRowRoom(); };
+        UpdateFirstRowRoom();
+    }
+
+    /// <summary>
+    /// Room above the first row for Album Hover Zoom (Discord 11-25): 5px above a first-row cover
+    /// was less than half its grow, so TileHoverZoom grew it downward by the whole grow, over the
+    /// top of its title. The dock's top margin moves inside the scrollers (a negative top margin
+    /// on each scroller, as much top padding inside), so the first row rests where it did and
+    /// the cover grows round its centre like every other row. A cover big enough to need more
+    /// than that (wide windows in Automatic size) gets the rest, which moves the grid down by it.
+    /// </summary>
+    private void UpdateFirstRowRoom()
+    {
+        var dockTop = AlbumsDock.Margin.Top;
+        // A first-row cover's top inside the scroller content: the row's 1px margin (Masonry:
+        // the panel's 1px margin) + the tile's top margin and padding (0 + 4, wide 2 + 6).
+        var coverTop = _vm?.IsWideAlbumSpacing == true ? 9 : 5;
+        var pad = Math.Max(dockTop, TileHoverZoom.FirstRowTopRoom(_vm?.TileArtworkSize ?? 0, this) - coverTop);
+        AlbumListBox.Margin = new Thickness(0, -dockTop, 0, 0);
+        AlbumListBox.Padding = new Thickness(0, pad, 0, 115);
+        MasonryScroller.Margin = new Thickness(0, -dockTop, 0, 0);
+        MasonryContent.Margin = new Thickness(0, pad, 0, 0);
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LibraryAlbumsViewModel.TileArtworkSize) or nameof(LibraryAlbumsViewModel.IsWideAlbumSpacing))
+            UpdateFirstRowRoom();
     }
 
     private void OnTilePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -98,6 +133,9 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
         if (e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
             _rangeAnchor = album;
 
+        // A plain press on a tile of a multi-selection keeps it until release, so a drag carries it.
+        if (MultiSelectHelper.DeferPlainPressOnSelection(this, album, _selectedAlbums, e, ClearSelection))
+            return;
         if (!MultiSelectHelper.HandleAlbumTileClickByData(tile, album, e, _selectedAlbums)
             && !e.KeyModifiers.HasFlag(PlatformHelper.PrimaryModifier)
             && e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
@@ -133,8 +171,7 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
         if (sender is not Button tile) return;
         MultiSelectHelper.SyncAlbumTileVisual(tile, _selectedAlbums);
         // Album Hover Zoom (GitHub #218): Loaded can fire again on re-attach, so re-subscribe.
-        tile.PointerEntered -= OnTileHoverEntered;
-        tile.PointerEntered += OnTileHoverEntered;
+        HoverZoom.Attach(tile);
         // A grid row re-used for other albums (TileRow) re-binds its tiles instead of loading them.
         tile.DataContextChanged -= OnAlbumTileRebound;
         tile.DataContextChanged += OnAlbumTileRebound;
@@ -146,50 +183,9 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
             MultiSelectHelper.SyncAlbumTileVisual(tile, _selectedAlbums);
     }
 
-    // ── Album Hover Zoom (GitHub #218) ──
-    // The hovered tile's grow + glow is pure style (Styles.axaml, .hover-zoom); no other tile
-    // moves (GitHub #250). Two things the style cannot do are done here when a tile is entered:
-    // - Lift it above its neighbours. Its .hover-zoom ZIndex sits on the Button, but in the row
-    //   grid each Button is the only child of a TileRow ContentPresenter, so that ZIndex sorted
-    //   nothing: the tiles to its right and the row below drew over its grown edge and glow.
-    //   The presenter and the row's ListBoxItem are lifted instead (left up until the next
-    //   hover, so the shrink back also plays on top).
-    // - Grow away from the grid's edges. Grown from its centre, a tile in the first row or an
-    //   edge column ran past the scroller's viewport and was clipped (5px of cover at 2400px).
-
-    private const double HoverZoomScale = 1.04;
-    private readonly List<Visual> _hoverLifted = new();
-
-    private void OnTileHoverEntered(object? sender, PointerEventArgs e)
-    {
-        if (_vm?.IsHoverZoom != true || sender is not Button tile) return;
-        LiftHoveredTile(tile);
-        AnchorHoveredTile(tile);
-    }
-
-    private void LiftHoveredTile(Button tile)
-    {
-        foreach (var v in _hoverLifted) v.ZIndex = 0;
-        _hoverLifted.Clear();
-        if (tile.GetVisualParent() is ContentPresenter { Parent: TileRow } presenter)
-            _hoverLifted.Add(presenter);
-        if (tile.FindAncestorOfType<ListBoxItem>() is { } row)
-            _hoverLifted.Add(row);
-        foreach (var v in _hoverLifted) v.ZIndex = 1;
-    }
-
-    private void AnchorHoveredTile(Button tile)
-    {
-        if (ActiveScroller()?.Content is not Visual content || tile.GetVisualParent() is not Visual parent) return;
-        if (parent.TranslatePoint(tile.Bounds.Position, content) is not { } at) return;
-        var growX = tile.Bounds.Width * (HoverZoomScale - 1) / 2;
-        var growY = tile.Bounds.Height * (HoverZoomScale - 1) / 2;
-        var left = at.X < growX;
-        var right = content.Bounds.Width - (at.X + tile.Bounds.Width) < growX;
-        var x = left == right ? 0.5 : left ? 0 : 1;
-        var y = at.Y < growY ? 0 : 0.5;
-        tile.RenderTransformOrigin = new RelativePoint(x, y, RelativeUnit.Relative);
-    }
+    // ── Album Hover Zoom (GitHub #218): shared with Favorites, see TileHoverZoom ──
+    private TileHoverZoom? _hoverZoom;
+    private TileHoverZoom HoverZoom => _hoverZoom ??= new TileHoverZoom(() => _vm?.IsHoverZoom == true, ActiveScroller);
 
     private void OnViewKeyDown(object? sender, KeyEventArgs e)
     {
@@ -354,7 +350,9 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
             snoozeCommand: vm.SnoozeAlbumForMonthCommand);
         _albumMenuBuilder.BindSendToFolder(album, vm.SendAlbumToFolderCommand); // GitHub #121
         _albumMenuBuilder.BindFindLyrics(album, vm.FindLyricsAlbumCommand); // GitHub #195
+        _albumMenuBuilder.BindDiscogsGenres(album, vm.DiscogsGenresAlbumCommand); // GitHub #267
         _albumMenuBuilder.BindGroupAlbums(album, vm.GroupIntoOneAlbumCommand); // GitHub #178
+        _albumMenuBuilder.BindUndoGroupAlbums(album, vm.CanUndoGrouping(album) ? vm.UndoGroupingCommand : null);
         _albumMenuBuilder.BindCarouselStyle(album, AlbumCarouselStyleOverrides.For(album), vm.IsCarouselAvailable); // GitHub #233
 
         OpenMenu(_albumMenuBuilder.Menu, tile);
@@ -367,6 +365,7 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
         {
             _vm.FilteredAlbumRows.CollectionChanged -= OnFilteredRowsChanged;
             _vm.CtrlSelectionConsumed -= OnCtrlSelectionConsumed;
+            _vm.PropertyChanged -= OnVmPropertyChanged;
         }
 
         _vm = DataContext as LibraryAlbumsViewModel;
@@ -374,8 +373,10 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
         {
             _vm.FilteredAlbumRows.CollectionChanged += OnFilteredRowsChanged;
             _vm.CtrlSelectionConsumed += OnCtrlSelectionConsumed;
+            _vm.PropertyChanged += OnVmPropertyChanged;
             _scrollResetFilterKey = _vm.FilterKey;
         }
+        UpdateFirstRowRoom();
     }
 
     /// <summary>A menu command used the selection: drop it here too (GitHub #178).</summary>
@@ -506,6 +507,17 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+
+        // The cached view comes back with the same DataContext (PageDeck keeps 8 sections; past
+        // that it is detached and later attached again), so OnDataContextChanged does not run:
+        // hook again what OnDetachedFromVisualTree unhooked. -= first so it is never hooked twice.
+        if (_vm != null)
+        {
+            _vm.FilteredAlbumRows.CollectionChanged -= OnFilteredRowsChanged;
+            _vm.CtrlSelectionConsumed -= OnCtrlSelectionConsumed;
+            _vm.FilteredAlbumRows.CollectionChanged += OnFilteredRowsChanged;
+            _vm.CtrlSelectionConsumed += OnCtrlSelectionConsumed;
+        }
 
         if (DataContext is LibraryAlbumsViewModel vm && vm.SavedScrollOffset > 0)
         {
@@ -684,7 +696,7 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
         var clamped = new Point(Math.Clamp(inViewport.X, 0, sv.Viewport.Width), Math.Clamp(inViewport.Y, 0, sv.Viewport.Height));
         if (sv.TranslatePoint(clamped, band.Content) is not { } end) return;
 
-        var hits = band.Masonry ? MasonryPanel.AlbumsIn(Between(band.Start, end).Inflate(0.5)) : RowGridHits(band, end);
+        var hits = band.Masonry ? MasonryHits(band, end) : RowGridHits(band, end);
         _selectedAlbums.Clear();
         _selectedAlbums.UnionWith(band.Base);
         _selectedAlbums.UnionWith(hits);
@@ -701,6 +713,14 @@ public partial class LibraryAlbumsView : UserControl, ITrackSelectionSource
             BandRect.Height = Math.Max(1, r.Height);
             BandRect.IsVisible = true;
         }
+    }
+
+    /// <summary>The Masonry cards the band meets. The panel takes its own coordinates, and a
+    /// genre page's Songs section sits above it in the scroller's content (GitHub #259).</summary>
+    private List<Album> MasonryHits(BandState band, Point end)
+    {
+        var offset = MasonryPanel.TranslatePoint(default, band.Content) ?? default;
+        return MasonryPanel.AlbumsIn(Between(band.Start - offset, end - offset).Inflate(0.5));
     }
 
     /// <summary>Albums of the rows and columns between the band's two ends. The start's row and

@@ -8,7 +8,8 @@
              x:Class="Noctis.Mobile.Views.ShellView"
              x:DataType="vm:ShellViewModel"
              views:RowMark.Mode="{Binding SongRowMark}"
-             Background="{DynamicResource PhoneBackgroundBrush}">
+             controls:GlassPanel.ReduceGlass="{Binding ReduceGlass}"
+             FlowDirection="{Binding FlowDirection}">
 
     <UserControl.Styles>
         <StyleInclude Source="avares://Noctis.Mobile/Views/MobileStyles.axaml" />
@@ -116,6 +117,8 @@
          is the Queue sheet, which keeps the tab bar under it (the owner's mockup): the
          code-behind raises the chrome over the overlays while the Queue page is on screen. -->
     <Grid>
+        <!-- The window's page brush, its own layer: a Background's mesh is drawn directly. -->
+        <views:PageBackdrop Brush="{DynamicResource PhoneBackgroundBrush}" />
         <!-- The app under a sheet: it steps back and dims while Settings or Now Playing is up
              (ShellView.ApplyBackdrop). The chrome steps back with it from its own layer. -->
         <Panel Name="AppLayer">
@@ -125,7 +128,8 @@
                      page brush itself, over the same slot as a pushed page's: with a Background
                      mesh on, the roots and the page are one mesh, stretched alike, so nothing jumps
                      as one slides over the other (the window's own copy spans the status bar too). -->
-                <Panel Name="RootLayer" Background="{DynamicResource PhoneBackgroundBrush}">
+                <Panel Name="RootLayer">
+                    <views:PageBackdrop Name="RootBackdrop" Brush="{DynamicResource PhoneBackgroundBrush}" />
                     <views:HomePage DataContext="{Binding}" IsVisible="{Binding IsHomeSelected}" />
                     <views:LibraryPage DataContext="{Binding}" IsVisible="{Binding IsLibrarySelected}" />
                     <views:SearchPage DataContext="{Binding Search}" IsVisible="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).IsSearchSelected}" />
@@ -171,11 +175,12 @@
                                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                     </Grid>
                     <Grid Name="AlbumsRoot" RowDefinitions="Auto,*" IsVisible="{Binding IsAlbumsSelected}">
-                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Classes="tab-header">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Classes="tab-header">
                             <views:FitWidth Name="AlbumsTitleFit" VerticalAlignment="Center">
                                 <TextBlock Name="AlbumsTitle" Classes="title" Text="{loc:T Nav.Albums}" TextTrimming="CharacterEllipsis" />
                             </views:FitWidth>
-                            <views:ProfileButton Grid.Column="1" Name="AlbumsProfile" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <views:AlbumTools Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" DataContext="{Binding AlbumsRoot}" />
+                            <views:ProfileButton Grid.Column="2" Name="AlbumsProfile" Margin="10,0,0,0" VerticalAlignment="Center"
                                                  AvatarPath="{Binding ProfileAvatarPath}" Command="{Binding OpenSettingsCommand}" />
                         </Grid>
                         <ContentControl Grid.Row="1" Name="AlbumsHost" Content="{Binding AlbumsRoot}"
@@ -271,21 +276,21 @@
                                     <Button Name="SongsTab" Classes="tab" Classes.selected="{Binding IsSongsSelected}" IsVisible="False"
                                             Command="{Binding SelectTabCommand}" CommandParameter="{x:Static vm:MobileTab.Songs}">
                                         <StackPanel Spacing="2">
-                                            <PathIcon Data="{DynamicResource ChipSongsIcon}" />
+                                            <PathIcon Data="{DynamicResource TabSongsFilledIcon}" />
                                             <views:FitWidth MinScale="0.75" HorizontalAlignment="Center"><TextBlock Text="{loc:T Nav.Songs}" /></views:FitWidth>
                                         </StackPanel>
                                     </Button>
                                     <Button Name="AlbumsTab" Classes="tab" Classes.selected="{Binding IsAlbumsSelected}" IsVisible="False"
                                             Command="{Binding SelectTabCommand}" CommandParameter="{x:Static vm:MobileTab.Albums}">
                                         <StackPanel Spacing="2">
-                                            <PathIcon Data="{DynamicResource ChipAlbumsIcon}" />
+                                            <PathIcon Data="{DynamicResource TabAlbumsFilledIcon}" />
                                             <views:FitWidth MinScale="0.75" HorizontalAlignment="Center"><TextBlock Text="{loc:T Nav.Albums}" /></views:FitWidth>
                                         </StackPanel>
                                     </Button>
                                     <Button Name="ArtistsTab" Classes="tab" Classes.selected="{Binding IsArtistsSelected}" IsVisible="False"
                                             Command="{Binding SelectTabCommand}" CommandParameter="{x:Static vm:MobileTab.Artists}">
                                         <StackPanel Spacing="2">
-                                            <PathIcon Data="{DynamicResource ChipArtistsIcon}" />
+                                            <PathIcon Data="{DynamicResource TabArtistsFilledIcon}" />
                                             <views:FitWidth MinScale="0.75" HorizontalAlignment="Center"><TextBlock Text="{loc:T Nav.Artists}" /></views:FitWidth>
                                         </StackPanel>
                                     </Button>
@@ -301,9 +306,9 @@
                                     <PathIcon Data="{DynamicResource TabFavoritesFilledIcon}" IsVisible="{Binding IsFavoritesSelected}" />
                                     <PathIcon Data="{DynamicResource TabPlaylistsFilledIcon}" IsVisible="{Binding IsPlaylistsSelected}" />
                                     <PathIcon Data="{DynamicResource TabSearchFilledIcon}" IsVisible="{Binding IsSearchSelected}" />
-                                    <PathIcon Data="{DynamicResource ChipSongsIcon}" IsVisible="{Binding IsSongsSelected}" />
-                                    <PathIcon Data="{DynamicResource ChipAlbumsIcon}" IsVisible="{Binding IsAlbumsSelected}" />
-                                    <PathIcon Data="{DynamicResource ChipArtistsIcon}" IsVisible="{Binding IsArtistsSelected}" />
+                                    <PathIcon Data="{DynamicResource TabSongsFilledIcon}" IsVisible="{Binding IsSongsSelected}" />
+                                    <PathIcon Data="{DynamicResource TabAlbumsFilledIcon}" IsVisible="{Binding IsAlbumsSelected}" />
+                                    <PathIcon Data="{DynamicResource TabArtistsFilledIcon}" IsVisible="{Binding IsArtistsSelected}" />
                                 </Panel>
                             </Button>
                         </Panel>
@@ -332,8 +337,9 @@
                                  edge along the bottom: progress at a glance, as the full player shows it.
                                  Each is a Settings › Appearance › Player Bar switch: the line on by default
                                  (owner #284, it also shows a streamed song's download), the fill off. -->
+                            <!-- Left to right in Arabic too: a playback timeline (MobileStyles). -->
                             <Border Name="MiniProgress" CornerRadius="26" ClipToBounds="True" IsHitTestVisible="False"
-                                    IsVisible="{Binding ShowsMiniProgress}">
+                                    IsVisible="{Binding ShowsMiniProgress}" FlowDirection="LeftToRight">
                                 <Panel>
                                 <!-- Owner #284: a streamed song's part already arrived, a fainter line under the played one
                                      (the PC's seek bar shows its download the same way). -->
@@ -349,7 +355,7 @@
                                 </Panel>
                             </Border>
                             <Border Background="{DynamicResource GlassBarSheen}" CornerRadius="26" IsHitTestVisible="False" />
-                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="10,0,6,0">
+                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="10,0,6,0">
                                 <!-- Stretch both ways: Fluent sets Left/Center, which shrank the tap target
                                      to the title text on device (MiniBar_TitleButton_FillsTheWholeRow). -->
                                 <!-- Swipe sideways for the next (left) or previous (right) song: the row
@@ -409,22 +415,25 @@
                                     </StackPanel>
                                 </Grid>
                                 </Panel>
-                                <Button Grid.Column="1" Name="MiniPlayButton" Classes="icon mini tx" Command="{Binding Player.TogglePlayPauseCommand}">
-                                    <Panel>
-                                        <controls:TransportGlyph Name="MiniPlayGlyph" Kind="PlayPause" IsPlaying="{Binding Player.ShowPause}"
-                                                                 IsVisible="{Binding !Player.IsPreparingOnline}" />
-                                        <PathIcon Name="MiniStreamStep" Classes="stream-step" Classes.live="{Binding Player.IsPreparingOnline}"
-                                                  Data="{DynamicResource PhSearch}" Width="18" Height="18"
-                                                  IsVisible="{Binding Player.IsPreparingOnline}" AutomationProperties.Name="Finding the song" />
-                                    </Panel>
-                                </Button>
-                                <!-- Expanded only, like Apple's: the folded row has room for Play alone.
-                                     Greyed when there is nothing to skip to. -->
-                                <Button Grid.Column="2" Name="MiniNextButton" Classes="icon mini tx" Classes.unavailable="{Binding !Player.HasNext}"
-                                        IsEnabled="{Binding Player.HasNext}" Command="{Binding Player.NextCommand}">
-                                    <controls:TransportGlyph Name="MiniNextGlyph" Classes="forward" Kind="Next" />
-                                </Button>
-                                <Button Grid.Column="3" Name="MiniShuffleButton" Classes="icon mini" Width="34"
+                                <!-- Play, then Next, left to right in Arabic too: media transport keeps its order. -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" FlowDirection="LeftToRight">
+                                    <Button Name="MiniPlayButton" Classes="icon mini tx" Command="{Binding Player.TogglePlayPauseCommand}">
+                                        <Panel>
+                                            <controls:TransportGlyph Name="MiniPlayGlyph" Kind="PlayPause" IsPlaying="{Binding Player.ShowPause}"
+                                                                     IsVisible="{Binding !Player.IsPreparingOnline}" />
+                                            <PathIcon Name="MiniStreamStep" Classes="stream-step" Classes.live="{Binding Player.IsPreparingOnline}"
+                                                      Data="{DynamicResource PhSearch}" Width="18" Height="18"
+                                                      IsVisible="{Binding Player.IsPreparingOnline}" AutomationProperties.Name="Finding the song" />
+                                        </Panel>
+                                    </Button>
+                                    <!-- Expanded only, like Apple's: the folded row has room for Play alone.
+                                         Greyed when there is nothing to skip to. -->
+                                    <Button Name="MiniNextButton" Classes="icon mini tx" Classes.unavailable="{Binding !Player.HasNext}"
+                                            IsEnabled="{Binding Player.HasNext}" Command="{Binding Player.NextCommand}">
+                                        <controls:TransportGlyph Name="MiniNextGlyph" Classes="forward" Kind="Next" />
+                                    </Button>
+                                </StackPanel>
+                                <Button Grid.Column="2" Name="MiniShuffleButton" Classes="icon mini" Width="34"
                                         Command="{Binding ShowShuffleModesCommand}" AutomationProperties.Name="{Binding Player.ShuffleLabel}">
                                     <Panel>
                                         <PathIcon Data="{DynamicResource PhShuffle}" Width="18" Height="18" Opacity="0.55" IsVisible="{Binding !Player.IsShuffleEnabled}" />

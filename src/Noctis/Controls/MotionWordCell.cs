@@ -96,7 +96,7 @@ public sealed class MotionWordCell : Panel
         var enabled = GetValue(RightToLeftEnabledProperty);
         var song = enabled && GetValue(RightToLeftSongProperty);
         var line = enabled && Script.FlowsRightToLeft(Line?.Text, song);
-        if (enabled && Script.Of(Word?.Text) == TextDirection.RightToLeft)
+        if (enabled && Script.Of(Word?.Text) == Noctis.Features.LyricMotion.TextDirection.RightToLeft)
             Presenter.Padding = line && !song ? default : new Thickness(24, 0, 0, 0);
         else
             Presenter.Padding = song && !line ? default : new Thickness(0, 0, 24, 0);
@@ -134,7 +134,7 @@ public sealed class MotionWordCell : Panel
     internal void SetMode(bool native, bool rtl)
     {
         _native = native && Word is not null;
-        Presenter.RightToLeft = rtl && Script.Of(Word?.Text) == TextDirection.RightToLeft;
+        Presenter.RightToLeft = rtl && Script.Of(Word?.Text) == Noctis.Features.LyricMotion.TextDirection.RightToLeft;
         Presenter.SetLineActive(Line?.IsActive == true);
         UpdatePadding();
         if (!_native) Presenter.ResetPose();

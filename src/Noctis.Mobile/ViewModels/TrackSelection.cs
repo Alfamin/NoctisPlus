@@ -230,7 +230,7 @@ public sealed partial class TrackSelection : ObservableObject
         var tracks = account != null ? selected.Where(t => !IsMissing(t) && account.IsRemote(t) && !account.IsDownloaded(t)).ToList() : new List<Track>();
         End();
         if (missing.Count > 0) await DownloadMissing!(missing);
-        if (tracks.Count > 0) await _shell.DownloadTracksAsync(tracks);
+        if (tracks.Count > 0) await _shell.DownloadTracksAsync(tracks, tracks.Count == 1 ? tracks[0].Title : _source());
     }
 
     /// <summary>#306: Remove from Phone: the ticked songs and their files leave the phone (asks first).</summary>

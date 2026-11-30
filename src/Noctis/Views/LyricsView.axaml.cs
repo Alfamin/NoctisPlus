@@ -83,6 +83,8 @@ public partial class LyricsView : UserControl
         InitializeComponent();
         _ = new Features.LyricMotion.LyricMotionScope(this);
 
+        RightPanel.SizeChanged += (_, _) => PlaceFollowPill();
+
         // Detect manual scroll via mouse wheel to pause auto-follow
         if (LyricsScrollViewer != null)
         {
@@ -1445,7 +1447,8 @@ public partial class LyricsView : UserControl
     {
         CancelAutoFollowResumeTimer();
         if (DataContext is not LyricsViewModel v) return;
-        if (IsActiveLineOnScreen(v)) ResumeFollowInPlace(v);
+        // Settings > "Return to the current line automatically" off (upstream 1.7.2): only the pill brings follow back.
+        if (v.AutoReturnToCurrentLine && IsActiveLineOnScreen(v)) ResumeFollowInPlace(v);
         else v.IsAutoFollowPaused = true;
     }
 
@@ -1472,6 +1475,9 @@ public partial class LyricsView : UserControl
         var top = LyricsScrollViewer.Offset.Y;
         return middle >= top && middle <= top + LyricsScrollViewer.Viewport.Height;
     }
+
+    /// <summary>Whether a scrolled-away view will return to the sung line by itself (tests).</summary>
+    internal static bool AutoFollowResumePending(LyricsView view) => view._autoFollowResumeTimer != null;
 
     // ── Center-anchored lyrics padding ──
 
@@ -1518,8 +1524,9 @@ public partial class LyricsView : UserControl
     }
 
     // Maps the current synced ActiveLineIndex to the corresponding row in UnsyncedLines.
-    // UnsyncedLines mirrors LyricLines minus the optional "..." intro placeholder at index 0.
-    private static int MapSyncedToUnsyncedIndex(LyricsViewModel vm)
+    // UnsyncedLines mirrors LyricLines minus the "..." placeholders (the intro at index 0
+    // and any instrumental interludes), so every placeholder up to the line is skipped.
+    internal static int MapSyncedToUnsyncedIndex(LyricsViewModel vm)
     {
         if (vm.ActiveLineIndex < 0 || vm.LyricLines.Count == 0 || vm.UnsyncedLines.Count == 0)
             return -1;
@@ -1539,7 +1546,7 @@ public partial class LyricsView : UserControl
         {
             Trace($"scroll→{index} skipped: auto-follow paused");
             // The song has reached the lines the user is looking at: follow again from there.
-            if (vm.IsAutoFollowPaused && !_userScrollHold)
+            if (vm.IsAutoFollowPaused && !_userScrollHold && vm.AutoReturnToCurrentLine)
                 Dispatcher.UIThread.Post(() => { if (IsActiveLineOnScreen(vm)) ResumeFollowInPlace(vm); }, DispatcherPriority.Loaded);
             return;
         }

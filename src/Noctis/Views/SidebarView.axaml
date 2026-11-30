@@ -125,7 +125,7 @@
              Folder headers: [New Playlist in Folder, Rename] · [Remove Folder]. -->
         <Style Selector="ListBox#PlaylistList ListBoxItem">
             <Setter Property="ContextMenu">
-                <ContextMenu x:DataType="m:PlaylistNavItem" Classes="v2">
+                <ContextMenu x:DataType="m:PlaylistNavItem" Classes="v2" Opened="OnPlaylistMenuOpened">
                     <!-- Playlist rows -->
                     <MenuItem Header="{loc:T Sidebar.EditPlaylist}"
                               IsVisible="{Binding !IsFolder}"
@@ -162,9 +162,11 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator IsVisible="{Binding !IsFolder}" />
+                    <!-- 11-23: a submenu of the folders, No Folder and New Folder… (only that one
+                         asks for a name), filled as the menu opens (OnPlaylistMenuOpened). -->
                     <MenuItem Header="{loc:T Sidebar.MoveFolder}"
+                              Classes="move-to-folder"
                               IsVisible="{Binding !IsFolder}"
-                              Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).MoveToFolderCommand}"
                               CommandParameter="{Binding}">
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Classes="mv2-icon" Data="{StaticResource MenuLineSendToFolder}" StrokeThickness="2.25" StrokeLineCap="Round" StrokeJoin="Round" /></Canvas></Viewbox>
@@ -327,8 +329,7 @@
                         Command="{Binding TopBar.BackCommand}"
                         IsEnabled="{Binding TopBar.IsBackButtonVisible, FallbackValue=False}"
                         ToolTip.Tip="{loc:T Sidebar.BackTip}">
-                    <StackPanel Orientation="Horizontal" Spacing="14"
-                                HorizontalAlignment="{Binding IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                    <DockPanel HorizontalAlignment="{Binding IsExpanded, Converter={StaticResource BoolToAlignment}}">
                         <Grid Width="28" Height="28">
                             <!-- Y nudge centers the chevron glyph in the circular button
                                  (the geometry sits slightly high in its viewbox). -->
@@ -342,9 +343,11 @@
                         <TextBlock x:Name="BackLabel"
                                    Text="{loc:T Sidebar.BackTip}"
                                    FontSize="15"
+                                   Margin="14,0,0,0"
+                                   TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"
                                    IsVisible="{Binding IsExpanded}"/>
-                    </StackPanel>
+                    </DockPanel>
                 </Button>
 
                 <Button x:Name="SearchButton"
@@ -354,8 +357,7 @@
                         IsEnabled="{Binding TopBar.IsSearchActionAvailable, FallbackValue=False}"
                         Click="OnSearchButtonClick"
                         ToolTip.Tip="{loc:T Sidebar.SearchCtrlFTip, MacKeys=True}">
-                    <StackPanel Orientation="Horizontal" Spacing="14"
-                                HorizontalAlignment="{Binding IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                    <DockPanel HorizontalAlignment="{Binding IsExpanded, Converter={StaticResource BoolToAlignment}}">
                         <Grid x:Name="SearchIconHost" Width="28" Height="28">
                             <PathIcon Classes="rail-search-icon" Data="{StaticResource SearchIcon}" Width="16" Height="16"/>
                             <!-- Active-filter dot: search text survives the pill closing,
@@ -370,9 +372,11 @@
                         <TextBlock x:Name="SearchLabel"
                                    Text="{loc:T Sidebar.Search}"
                                    FontSize="15"
+                                   Margin="14,0,0,0"
+                                   TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"
                                    IsVisible="{Binding IsExpanded}"/>
-                    </StackPanel>
+                    </DockPanel>
                 </Button>
 
                 <!-- Persistent search pill: a non-light-dismiss popup (unlike the old
@@ -398,13 +402,14 @@
 
                      Look (owner 10-08, the filled-pill language): no outline. The capsule
                      starts as the rail button's own 48px hover disc, exactly over it,
-                     and grows into a 40px filled pill: the island surface with a soft
+                     and grows sideways into a 48px filled pill (it used to drop to 40px,
+                     which read as the bar shrinking on focus): the island surface with a soft
                      shadow (it floats over the page), the rail's hover tint as the field
                      fill, and a 1.5px ring that is transparent at rest and turns accent
                      while the field has focus (PillDialog's pill-field). The magnifier
                      never moves: 24px from the left edge = the disc's centre, which on
-                     the pill is the field's 16px inset. The 48px host keeps the shrinking
-                     height centred on the button; SearchShadowRoom's padding is room for the shadow (the
+                     the pill is the field's 16px inset. The 48px host keeps the capsule
+                     centred on the button; SearchShadowRoom's padding is room for the shadow (the
                      overlay host clips to its content's bounds; no room on the left, where
                      the rail ends). Motion lives in code-behind. -->
                 <Popup x:Name="SearchPopup"
@@ -454,17 +459,22 @@
                                     <Setter Property="Opacity" Value="1"/>
                                     <Setter Property="Foreground" Value="{DynamicResource AccentColorBrush}"/>
                                 </Style>
-                                <Style Selector="Button#SearchCapButton:pointerover">
+                                <!-- pill-icon: the cap and the Clear / lyric-search buttons, round
+                                     targets with the rail's hover fill (the lyric button had
+                                     Fluent's small-radius box, wider than tall: Discord 11-21). -->
+                                <Style Selector="Button.pill-icon:pointerover">
                                     <Setter Property="RenderTransform" Value="scale(1)"/>
                                 </Style>
-                                <Style Selector="Button#SearchCapButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Style Selector="Button.pill-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
                                     <Setter Property="Background" Value="{DynamicResource SidebarHoverBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource IslandForeground}"/>
                                 </Style>
-                                <Style Selector="Button#SearchCapButton:pressed">
+                                <Style Selector="Button.pill-icon:pressed">
                                     <Setter Property="RenderTransform" Value="scale(0.92)"/>
                                 </Style>
-                                <Style Selector="Button#SearchCapButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                <Style Selector="Button.pill-icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
                                     <Setter Property="Background" Value="{DynamicResource SidebarHoverBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource IslandForeground}"/>
                                 </Style>
                             </Border.Styles>
                             <Panel>
@@ -486,6 +496,7 @@
                                         <!-- Left cap: the same 16px magnifier as the (hidden) rail
                                              button beneath, doubling as the close toggle. -->
                                         <Button x:Name="SearchCapButton"
+                                                Classes="pill-icon"
                                                 Grid.Column="0"
                                                 Click="OnSearchButtonClick"
                                                 AutomationProperties.Name="{loc:T Sidebar.Search}"
@@ -521,9 +532,13 @@
                                                     Click="OnSearchClearClick"
                                                     AutomationProperties.Name="{loc:T Main.Clear}"
                                                     IsVisible="{Binding TopBar.SearchText.Length, FallbackValue=False}"
+                                                    Classes="pill-icon"
+                                                    Width="24" Height="24" CornerRadius="999"
                                                     Background="Transparent" BorderThickness="0"
                                                     Foreground="{DynamicResource IslandForeground}"
-                                                    Padding="6,2" Cursor="Hand" VerticalAlignment="Center">
+                                                    Padding="0" Cursor="Hand" VerticalAlignment="Center"
+                                                    HorizontalContentAlignment="Center"
+                                                    VerticalContentAlignment="Center">
                                                 <ctrl:LineIcon Data="{StaticResource MenuLineClose}" Width="12" Height="12" Opacity="0.5"/>
                                             </Button>
                                             <!-- Lyric search (Discord, Cosmo 11-08): off / Include lyrics /
@@ -534,9 +549,13 @@
                                                     Classes.active="{Binding TopBar.IsLyricsSearchActive}"
                                                     AutomationProperties.Name="{Binding TopBar.LyricsSearchTip}"
                                                     ToolTip.Tip="{Binding TopBar.LyricsSearchTip}"
+                                                    Classes="pill-icon"
+                                                    Width="24" Height="24" CornerRadius="999"
                                                     Background="Transparent" BorderThickness="0"
                                                     Foreground="{DynamicResource IslandForeground}"
-                                                    Padding="4,2" Cursor="Hand" VerticalAlignment="Center">
+                                                    Padding="0" Cursor="Hand" VerticalAlignment="Center"
+                                                    HorizontalContentAlignment="Center"
+                                                    VerticalContentAlignment="Center">
                                                 <ctrl:LineIcon x:Name="SearchLyricsGlyph" Data="{StaticResource MenuLineLyrics}" Width="14" Height="14"/>
                                                 <Button.Flyout>
                                                     <MenuFlyout Placement="BottomEdgeAlignedRight"
@@ -579,7 +598,10 @@
             <!-- Scrollable content fills remaining space. Scrollbar stays hidden
                  (wheel/touch still scroll) so it never cuts through the 60px
                  collapsed rail when many playlists overflow the viewport. -->
-            <ScrollViewer VerticalScrollBarVisibility="Hidden"
+            <!-- Transparent so the empty space under the playlists takes a right-click. -->
+            <ScrollViewer x:Name="NavScroller"
+                          Background="Transparent"
+                          VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
 
@@ -592,9 +614,10 @@
                              Margin="6,0,6,4">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="m:NavItem">
-                                <StackPanel Orientation="Horizontal" Spacing="14"
-                                            ToolTip.Tip="{Binding Label}"
-                                            HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                                <!-- DockPanel, not a horizontal StackPanel: the label gets the width
+                                     left in the row and trims, at every dragged sidebar width. -->
+                                <DockPanel ToolTip.Tip="{Binding Label}"
+                                           HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
                                     <Grid Width="28"
                                           Height="28"
                                           VerticalAlignment="Center">
@@ -622,11 +645,10 @@
                                                  Margin="0,-1,-1,0"
                                                  IsVisible="{Binding ShowBadge}" />
                                     </Grid>
-                                    <TextBlock Text="{Binding Label}"
-                                               VerticalAlignment="Center"
-                                               IsVisible="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded}" />
-                                    <!-- Inbox: songs waiting to be checked. -->
-                                    <TextBlock Text="{Binding Count}"
+                                    <!-- Inbox: songs waiting to be checked. Right of the label. -->
+                                    <TextBlock DockPanel.Dock="Right"
+                                               Text="{Binding Count}"
+                                               Margin="14,0,0,0"
                                                FontSize="12"
                                                Opacity="0.5"
                                                FontFeatures="+tnum"
@@ -638,7 +660,12 @@
                                             </MultiBinding>
                                         </TextBlock.IsVisible>
                                     </TextBlock>
-                                </StackPanel>
+                                    <TextBlock Text="{Binding Label}"
+                                               Margin="14,0,0,0"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded}" />
+                                </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
@@ -658,9 +685,8 @@
                              Margin="6,0,6,4">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="m:NavItem">
-                                <StackPanel Orientation="Horizontal" Spacing="10"
-                                            ToolTip.Tip="{Binding Label}"
-                                            HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                                <DockPanel ToolTip.Tip="{Binding Label}"
+                                           HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
                                     <!-- Heart cover art thumbnail -->
                                     <Border Width="28" Height="28"
                                             CornerRadius="14"
@@ -682,15 +708,24 @@
                                             </Path.RenderTransform>
                                         </Path>
                                     </Border>
-                                    <StackPanel VerticalAlignment="Center" Spacing="1"
+                                    <StackPanel VerticalAlignment="Center" Spacing="1" Margin="10,0,0,0"
                                                 IsVisible="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded}">
                                         <TextBlock Text="{Binding Label}"
-                                                   FontSize="13" />
+                                                   FontSize="13"
+                                                   TextTrimming="CharacterEllipsis" />
                                         <TextBlock FontSize="11"
                                                    Opacity="0.5"
-                                                   Text="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).FavoritesCount, Converter={StaticResource CountLabel}, ConverterParameter=song}" />
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Text>
+                                                <!-- The translation is bound only so a language change re-runs the count. -->
+                                                <MultiBinding Converter="{StaticResource CountLabel}" ConverterParameter="song">
+                                                    <Binding Path="$parent[UserControl].((vm:SidebarViewModel)DataContext).FavoritesCount" />
+                                                    <Binding Source="{x:Static loc:Loc.Instance}" Path="[Count.Songs]" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                     </StackPanel>
-                                </StackPanel>
+                                </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
@@ -710,6 +745,7 @@
                         <TextBlock Margin="18,4,12,4"
                                    IsVisible="{Binding IsExpanded}"
                                    Text="{loc:T Sidebar.PLUGINS}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Opacity="0.5"
@@ -722,9 +758,8 @@
                                  Margin="6,0,6,4">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:PluginNavItem">
-                                    <StackPanel Orientation="Horizontal" Spacing="10"
-                                                ToolTip.Tip="{Binding Label}"
-                                                HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                                    <DockPanel ToolTip.Tip="{Binding Label}"
+                                               HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
                                         <!-- The plugin's icon (as on its Settings card), else its letter tile. -->
                                         <Panel Width="28" Height="28" VerticalAlignment="Center">
                                             <Border CornerRadius="8" Background="{Binding MonogramBrush}" IsVisible="{Binding ShowMonogram}">
@@ -736,11 +771,11 @@
                                         </Panel>
                                         <TextBlock Text="{Binding Label}"
                                                    FontSize="13"
+                                                   Margin="10,0,0,0"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"
-                                                   MaxWidth="130"
                                                    IsVisible="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded}" />
-                                    </StackPanel>
+                                    </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -750,10 +785,13 @@
                                 Margin="8,2,8,8" />
                     </StackPanel>
 
-                    <!-- Playlists header (only visible when expanded) -->
-                    <TextBlock Margin="18,4,12,4"
+                    <!-- Playlists header (only visible when expanded). Its menu also opens on a
+                         right-click in the empty part of the playlist area (OnNavScrollerPointerPressed). -->
+                    <TextBlock x:Name="PlaylistsHeader"
+                               Margin="18,4,12,4"
                                IsVisible="{Binding IsExpanded}"
                                Text="{loc:T Sidebar.PLAYLISTS}"
+                               TextTrimming="CharacterEllipsis"
                                FontSize="12"
                                FontWeight="SemiBold"
                                Opacity="0.5"
@@ -770,6 +808,11 @@
                                 <MenuItem Header="{loc:T Sidebar.NewSmartPlaylist}" Command="{Binding CreateSmartPlaylistFromSidebarCommand}">
                                     <MenuItem.Icon>
                                         <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Classes="mv2-icon" Data="{StaticResource MenuLineSmartPlaylist}" StrokeThickness="2.25" StrokeLineCap="Round" StrokeJoin="Round" /></Canvas></Viewbox>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{loc:T Sidebar.NewFolder}" Command="{Binding NewFolderCommand}">
+                                    <MenuItem.Icon>
+                                        <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24"><Path Classes="mv2-icon" Data="{StaticResource MenuLineFolder}" StrokeThickness="2.25" StrokeLineCap="Round" StrokeJoin="Round" /></Canvas></Viewbox>
                                     </MenuItem.Icon>
                                 </MenuItem>
                             </ContextMenu>
@@ -803,10 +846,9 @@
                                 </Canvas>
 
                                 <!-- Folder header row -->
-                                <StackPanel Orientation="Horizontal" Spacing="10"
-                                            ToolTip.Tip="{Binding Label}"
-                                            IsVisible="{Binding IsFolder}"
-                                            HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                                <DockPanel ToolTip.Tip="{Binding Label}"
+                                           IsVisible="{Binding IsFolder}"
+                                           HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
                                     <Border Width="28" Height="28"
                                             CornerRadius="8"
                                             VerticalAlignment="Center"
@@ -824,30 +866,36 @@
                                               StrokeJoin="Round"
                                               Opacity="0.8" />
                                     </Border>
-                                    <StackPanel VerticalAlignment="Center" Spacing="1"
+                                    <StackPanel VerticalAlignment="Center" Spacing="1" Margin="10,0,0,0"
                                                 IsVisible="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded}">
                                         <TextBlock Text="{Binding Label}"
                                                    FontSize="13"
                                                    FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   MaxWidth="120" />
+                                                   TextTrimming="CharacterEllipsis" />
                                         <TextBlock FontSize="11"
                                                    Opacity="0.5"
-                                                   Text="{Binding TrackCount, Converter={StaticResource CountLabel}, ConverterParameter=playlist}" />
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Text>
+                                                <!-- The translation is bound only so a language change re-runs the count. -->
+                                                <MultiBinding Converter="{StaticResource CountLabel}" ConverterParameter="playlist">
+                                                    <Binding Path="TrackCount" />
+                                                    <Binding Source="{x:Static loc:Loc.Instance}" Path="[Count.Playlists]" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                     </StackPanel>
-                                </StackPanel>
+                                </DockPanel>
 
                                 <!-- Playlist row. Reorder / move-to-folder is an in-app pointer drag
                                      handled by SidebarView (LiquidReorder). -->
-                                <StackPanel Orientation="Horizontal" Spacing="10"
-                                            ToolTip.Tip="{Binding Label}"
-                                            IsVisible="{Binding !IsFolder}"
-                                            Background="Transparent"
-                                            HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
+                                <DockPanel ToolTip.Tip="{Binding Label}"
+                                           IsVisible="{Binding !IsFolder}"
+                                           Background="Transparent"
+                                           HorizontalAlignment="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded, Converter={StaticResource BoolToAlignment}}">
                                     <!-- Indent for playlists inside an expanded folder. Hidden in the
                                          collapsed rail: with it, the row is 52px (14+10 spacing+28 art)
                                          in a 28px slot, so the art rendered off-center and clipped. -->
-                                    <Border Width="14">
+                                    <Border Width="14" Margin="0,0,10,0">
                                         <Border.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                 <Binding Path="IsInFolder" />
@@ -913,26 +961,35 @@
                                     </Border>
 
                                     <!-- Playlist name and track count (only when expanded) -->
-                                    <StackPanel VerticalAlignment="Center" Spacing="1"
+                                    <StackPanel VerticalAlignment="Center" Spacing="1" Margin="10,0,0,0"
                                                 IsVisible="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).IsExpanded}">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="{Binding Label}"
-                                                       FontSize="13"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       MaxWidth="120" />
-                                            <PathIcon Data="{StaticResource StarIcon}"
+                                        <!-- The star right after the name; the name trims to make room. -->
+                                        <DockPanel HorizontalAlignment="Left">
+                                            <PathIcon DockPanel.Dock="Right"
+                                                      Data="{StaticResource StarIcon}"
                                                       Width="11" Height="11"
-                                                      Foreground="#F1C40F"
+                                                      Margin="4,0,0,0"
+                                                      Foreground="{DynamicResource StarGoldBrush}"
                                                       Opacity="0.9"
                                                       VerticalAlignment="Center"
                                                       IsVisible="{Binding IsPinned}" />
-                                        </StackPanel>
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
                                         <TextBlock FontSize="11"
                                                    Opacity="0.5"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Text="{Binding TrackCount, Converter={StaticResource CountLabel}, ConverterParameter=song}" />
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Text>
+                                                <!-- The translation is bound only so a language change re-runs the count. -->
+                                                <MultiBinding Converter="{StaticResource CountLabel}" ConverterParameter="song">
+                                                    <Binding Path="TrackCount" />
+                                                    <Binding Source="{x:Static loc:Loc.Instance}" Path="[Count.Songs]" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                     </StackPanel>
-                                </StackPanel>
+                                </DockPanel>
 
                                 </Panel>
                             </DataTemplate>

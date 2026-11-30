@@ -654,6 +654,11 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private bool _isAutoFollowPaused;
 
+    /// <summary>Settings › Lyrics Page › "Return to the current line automatically": a
+    /// scrolled-away view follows the sung line again after a few seconds (on, the default),
+    /// or stays put until Follow is pressed (off). Set by the app from the settings.</summary>
+    public bool AutoReturnToCurrentLine { get; set; } = true;
+
     /// <summary>Name of the lyrics source currently displayed (e.g. "LRCLIB", "NetEase", "Local").</summary>
     [ObservableProperty]
     private string _lyricsSourceName = string.Empty;
@@ -719,8 +724,10 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         // Any change the window did not make itself (a clear, a new song's lines) ends it.
         LyricLines.CollectionChanged += (_, _) => { if (!_windowUpdating) _windowAll = null; };
         UnsyncedLines.CollectionChanged += (_, _) => { if (!_windowUpdating) _windowMirrorsUnsynced = false; };
-        // Plugin API 1.5: a lyrics effect says which lines read right to left.
-        LyricLines.CollectionChanged += (_, _) => ApplyLineDirections();
+        // Plugin API 1.5: a lyrics effect says which lines read right to left (without one,
+        // their script does). The plain-text tab's lines follow the same rule.
+        LyricLines.CollectionChanged += (_, _) => ApplyLineDirections(LyricLines);
+        UnsyncedLines.CollectionChanged += (_, _) => ApplyLineDirections(UnsyncedLines);
         Controls.LyricsWordEffect.Changed += OnLyricsWordEffectChanged;
         _player = player;
         _lrcLib = lrcLib;
@@ -1259,6 +1266,33 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     /// <summary>Sets the action to navigate to the current track's album.</summary>
     public void SetViewAlbumAction(Action<Track> action) => _viewAlbumAction = action;
 
+    private Action<string>? _openGenreAction;
+
+    /// <summary>Sets the action to open a genre's page (the facts line's genre links).</summary>
+    public void SetOpenGenreAction(Action<string> action) => _openGenreAction = action;
+
+    /// <summary>The facts line's genres, one link each, like the album page's (11-23 feedback:
+    /// the genre was plain text here).</summary>
+    [ObservableProperty] private IReadOnlyList<ArtistTokenItem> _genreTokens = Array.Empty<ArtistTokenItem>();
+
+    [ObservableProperty] private bool _hasGenreTokens;
+
+    /// <summary>True when the facts line has a year or a track count after the genres.</summary>
+    [ObservableProperty] private bool _hasHeaderFacts;
+
+    [RelayCommand]
+    private void OpenGenre(string? genre)
+    {
+        if (!string.IsNullOrWhiteSpace(genre))
+            _openGenreAction?.Invoke(genre);
+    }
+
+    internal static ArtistTokenItem[] BuildGenreTokens(string? genre)
+    {
+        var genres = Track.SplitGenres(genre);
+        return genres.Select((g, i) => new ArtistTokenItem(g, i == genres.Length - 1, " · ")).ToArray();
+    }
+
     [RelayCommand]
     private void ViewArtist()
     {
@@ -1296,6 +1330,11 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         ArtistTokens = tokens;
         HasMultipleArtists = tokens.Length > 1;
         AlbumTrackCount = track is null ? 0 : ResolveAlbumTrackCount(track, _library.GetAlbumById(track.AlbumId));
+        var genres = BuildGenreTokens(track?.Genre);
+        if (!genres.SequenceEqual(GenreTokens))
+            GenreTokens = genres;
+        HasGenreTokens = genres.Length > 0;
+        HasHeaderFacts = track is not null && (track.DisplayYear > 0 || AlbumTrackCount > 0);
     }
 
     /// <summary>Splits the shown credit (<see cref="Track.ArtistCreditDisplay"/>) with the library's
@@ -2999,20 +3038,32 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         for (var i = 0; i < shown.Count; i++)
         {
             var old = LyricLines[i];
-            if (relit.Contains(old) || !SamePreviewLine(old, shown[i])) changed.Add(i);
+            if (relit.Contains(old) || !SamePreviewLine(old, shown[i], _previewReloadLoose)) changed.Add(i);
         }
         if (changed.Count * 2 > shown.Count) return false;
         foreach (var i in changed) LyricLines[i] = shown[i];
         return true;
     }
 
-    private static bool SamePreviewLine(LyricLine a, LyricLine b) =>
-        a.Timestamp == b.Timestamp && a.EndTimestamp == b.EndTimestamp && a.Text == b.Text && a.Voice == b.Voice
+    // Set while the reload after a saved preview applies the file's lines: with "Also save as TTML"
+    // the lyrics page reads the .ttml, whose lines differ from the preview's (parsed as ELRC) only
+    // in the soft line wrap the LRC parser puts in long lines. Owner 11-26 follow-up: every line was
+    // rebuilt again for that (2 s, ~1 GB in LyricsStudioSavePerfTests).
+    private bool _previewReloadLoose;
+
+    private static bool SamePreviewLine(LyricLine a, LyricLine b, bool wrapInsensitive = false) =>
+        a.Timestamp == b.Timestamp && a.EndTimestamp == b.EndTimestamp
+        && (a.Text == b.Text || wrapInsensitive && SameWords(a.Text, b.Text)) && a.Voice == b.Voice
         && a.IsIntroPlaceholder == b.IsIntroPlaceholder && a.IsInterlude == b.IsInterlude && a.IsBackgroundOnly == b.IsBackgroundOnly
         && a.Translation == b.Translation && a.Transliteration == b.Transliteration
         && a.BackgroundEndTimestamp == b.BackgroundEndTimestamp && a.TransliterationEndTimestamp == b.TransliterationEndTimestamp
         && SameWords(a.Words, b.Words) && SameWords(a.BackgroundWords, b.BackgroundWords)
         && SameWords(a.TransliterationWords, b.TransliterationWords);
+
+    /// <summary>The same words, however the text is wrapped or spaced.</summary>
+    private static bool SameWords(string? a, string? b) =>
+        (a ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .SequenceEqual((b ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static bool SameWords(IReadOnlyList<WordTiming>? a, IReadOnlyList<WordTiming>? b)
     {
@@ -3034,10 +3085,23 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     public void ClearPreview()
     {
         var previewTrackId = _previewTrackId;
+        var previewShown = IsPreviewActive;
+        // Lit before the reload resets the timeline: those lines are always rebuilt (UpdatePreview's rule).
+        var lit = previewShown ? new HashSet<LyricLine>(_timeline.ActiveLines) : null;
         DropPreview();
         if (previewTrackId != null && _currentTrack is { } current && current.Id == previewTrackId)
+        {
             LoadLyricsForTrack(current);
+            // Owner 11-26: Save in the Studio froze the app 1-4 s. Save drops the preview, and the
+            // reload of the file just written replaced every line on screen, so each open lyrics
+            // view rebuilt every word cell (~1 GB, 4.5 s in LyricsStudioSavePerfTests) for the
+            // very lines the preview showed. The reload swaps only the lines that differ.
+            if (lit is not null) _previewReload = (_searchGeneration, lit);
+        }
     }
+
+    /// <summary>Set by <see cref="ClearPreview"/>: the reload of this generation patches the preview's lines in place.</summary>
+    private (int Generation, HashSet<LyricLine> Lit)? _previewReload;
 
     private void DropPreview()
     {
@@ -3710,7 +3774,12 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                     {
                         // In place: the old lines leave in this same frame, so the timeline lets go of them only now.
                         if (inPlace) _timeline.Reset();
-                        ApplyLocalLyricsResult(track, probe);
+                        var reload = _previewReload is { } r && r.Generation == generation ? r.Lit : null;
+                        _previewReload = null;
+                        _previewRelit = reload;
+                        _previewReloadLoose = reload is not null;
+                        try { ApplyLocalLyricsResult(track, probe); }
+                        finally { _previewRelit = null; _previewReloadLoose = false; }
                         KeepPlainStreamLyricsInBackground();
                         LyricsSwapped?.Invoke(this, EventArgs.Empty);
                         MaybeUpgradePlainLyrics();
@@ -3945,8 +4014,12 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
 
     private static readonly LocalLyricsProbe InstrumentalProbe = new(null, null, InstrumentalSource, FromCache: false);
 
+    /// <summary>Where the lines last applied came from ("Sidecar:Elrc", "Preview"…; tests).</summary>
+    internal string? LastAppliedSource { get; private set; }
+
     private void ApplyLocalLyricsResult(Track track, LocalLyricsProbe probe)
     {
+        LastAppliedSource = probe.Source;
         IsPreviewActive = probe.Source == PreviewSource;
         _onlineTiming = probe.OnlineTimingSource is { } online ? (track.FilePath, online) : null;
         // Owner #233: word timing WordLyrics wrote (an .elrc Noctis itself did not write, e.g. Lyrics Studio's).
@@ -5368,24 +5441,31 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             UpdateLineOpacities(-1);
     }
 
-    private void OnLyricsWordEffectChanged(object? sender, EventArgs e) => ApplyLineDirections();
+    private void OnLyricsWordEffectChanged(object? sender, EventArgs e)
+    {
+        ApplyLineDirections(LyricLines);
+        ApplyLineDirections(UnsyncedLines);
+    }
 
     /// <summary>
     /// Plugin API 1.5: asks the lyrics effect in use (if any) which of the song's lines read
-    /// right to left, and marks them (LyricLine.SetRightToLeft); without an effect every line is
-    /// laid out from the left, as always. Once per lyrics load, never per frame. An effect that
-    /// throws here is reported like one that throws while drawing.
+    /// right to left, and marks them (LyricLine.SetRightToLeft). Without an effect Noctis decides
+    /// by the lines' script (TextDirection.LineDirections): a Persian or Arabic word-synced line
+    /// laid out from the left put its first word at the left and swept each word the wrong way
+    /// (#269). Once per lyrics load, never per frame. An effect that throws here is reported like
+    /// one that throws while drawing.
     /// </summary>
-    internal void ApplyLineDirections()
+    internal void ApplyLineDirections(IList<LyricLine> lines)
     {
-        var count = LyricLines.Count;
+        var count = lines.Count;
         var effect = Controls.LyricsWordEffect.Current;
         if (count == 0) return;
         var rtl = new bool[count];
-        if (effect is not null)
+        var texts = new string[count];
+        for (var i = 0; i < count; i++) texts[i] = lines[i].Text ?? "";
+        if (effect is null) Controls.TextDirection.LineDirections(texts, rtl);
+        else
         {
-            var texts = new string[count];
-            for (var i = 0; i < count; i++) texts[i] = LyricLines[i].Text ?? "";
             try { effect.LineDirections(texts, rtl); }
             catch (Exception ex)
             {
@@ -5394,7 +5474,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             }
         }
         for (var i = 0; i < count; i++)
-            if (LyricLines[i].IsRightToLeft != rtl[i]) LyricLines[i].SetRightToLeft(rtl[i]);
+            if (lines[i].IsRightToLeft != rtl[i]) lines[i].SetRightToLeft(rtl[i]);
     }
 
     public void Dispose()

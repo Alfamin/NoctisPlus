@@ -21,11 +21,9 @@
          at the bottom, which fades away while the song plays and comes back on a touch. -->
 
     <UserControl.Resources>
-        <conv:PreBlurredArtworkConverter x:Key="PreBlur" />
         <conv:EmphasisGlowConverter x:Key="EmphasisGlow" />
         <conv:EmphasisGlowBlurConverter x:Key="EmphasisGlowBlur" />
         <conv:WordOverflowPaddingConverter x:Key="WordOverflowPad" />
-        <conv:BlurRadiusToEffectConverter x:Key="BlurToEffect" />
         <conv:LyricVoiceToAlignmentConverter x:Key="VoiceAlign" />
         <conv:LyricVoiceToTextAlignmentConverter x:Key="VoiceTextAlign" />
         <conv:LyricVoiceToItemsAlignmentConverter x:Key="VoiceItemsAlign" />
@@ -36,21 +34,13 @@
              Built for held notes only (HeldNoteTemplate); on any other word it was hidden yet
              took every frame's progress and float. -->
         <DataTemplate x:Key="WordGlow" x:DataType="m:WordTiming">
-            <controls:KaraokeWordText Text="{Binding Text}"
-                                      Classes="word-glow"
+            <controls:KaraokeWordText Classes="word-glow"
                                       Padding="40"
                                       FontWeight="Bold"
                                       Foreground="{StaticResource LyricsFg}"
                                       BaseOpacity="0"
                                       Effect="{Binding $self.FontSize, Converter={StaticResource EmphasisGlowBlur}}"
-                                      Progress="{Binding Progress}"
-                                      LeadIn="{Binding SweepLeadIn}"
-                                      TrailOut="{Binding SweepTrailOut}"
-                                      IsEmphasis="{Binding IsEmphasis}"
-                                      EmphasisMs="{Binding EmphasisMs}"
-                                      HeldDurationMs="{Binding HeldDurationMs}"
-                                      IsLastInLine="{Binding IsLastInLine}"
-                                      Lift="{Binding Lift}">
+                                      Word="{Binding}">
                 <controls:KaraokeWordText.Opacity>
                     <MultiBinding Converter="{StaticResource EmphasisGlow}">
                         <Binding Path="EmphasisMs" />
@@ -67,7 +57,8 @@
              blurred glow of the sung letters, and the word itself, unsung and sung text in one
              draw split by the soft edge at Progress, sung words floating up (Lift) and held
              notes swelling letter by letter. LyricsTimeline writes Progress, Lift and the
-             held-note clock per frame. -->
+             held-note clock per frame; the cells follow the word itself (Word: its text and
+             flags once, those values as they change), with no binding listening to it. -->
         <DataTemplate x:Key="WordCell" x:DataType="m:WordTiming">
             <Panel Classes="word-cell">
                 <Viewbox Stretch="Uniform" StretchDirection="DownOnly" ClipToBounds="False">
@@ -78,19 +69,11 @@
                             <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource WordGlowIfHeld}"
                                               Canvas.Left="-40" Canvas.Top="-40" />
                         </Canvas>
-                        <controls:KaraokeWordText Text="{Binding Text}"
-                                                  Classes="word-sweep"
+                        <controls:KaraokeWordText Classes="word-sweep"
                                                   Padding="{Binding Converter={StaticResource WordOverflowPad}}"
                                                   FontWeight="Bold"
                                                   Foreground="{StaticResource LyricsFg}"
-                                                  Progress="{Binding Progress}"
-                                                  LeadIn="{Binding SweepLeadIn}"
-                                                  TrailOut="{Binding SweepTrailOut}"
-                                                  IsEmphasis="{Binding IsEmphasis}"
-                                                  EmphasisMs="{Binding EmphasisMs}"
-                                                  HeldDurationMs="{Binding HeldDurationMs}"
-                                                  IsLastInLine="{Binding IsLastInLine}"
-                                                  Lift="{Binding Lift}" />
+                                                  Word="{Binding}" />
                     </Panel>
                 </Viewbox>
             </Panel>
@@ -100,25 +83,13 @@
     <UserControl.Styles>
         <!-- The desktop's active-line presentation: lines rest at 0.96 and the sung line grows to
              full size on the same spring and over the same second as the scroll glide
-             (LineMotion), so size and position arrive together; opacity and the depth blur
-             ease. ClipToBounds off: the held-note swell and glow spill past the line box. -->
+             (LineMotion), so size and position arrive together (LineScale, on the compositor);
+             opacity and the depth blur ease (LineFade: the opacity on the compositor, the blur
+             in three steps, no per-frame work). ClipToBounds off: the held-note swell and glow
+             spill past the line box. -->
         <Style Selector="Button.lyric-line">
-            <Setter Property="RenderTransform" Value="scale(0.96)" />
+            <Setter Property="RenderTransform" Value="{x:Null}" />
             <Setter Property="ClipToBounds" Value="False" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.65">
-                        <TransformOperationsTransition.Easing>
-                            <helpers:PlusLineMotionEase />
-                        </TransformOperationsTransition.Easing>
-                    </TransformOperationsTransition>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.5" Easing="CubicEaseInOut" />
-                    <EffectTransition Property="Effect" Duration="0:0:0.4" Easing="CubicEaseOut" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.lyric-line.active">
-            <Setter Property="RenderTransform" Value="scale(1)" />
         </Style>
         <!-- No hover/press box and no zoom on a lyric line: Fluent's template selectors beat
              Background="Transparent", Fluent presses to scale(0.98) and Noctis.UI Styles.axaml
@@ -132,10 +103,7 @@
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
         <Style Selector="Button.lyric-line:pointerover, Button.lyric-line:pressed">
-            <Setter Property="RenderTransform" Value="scale(0.96)" />
-        </Style>
-        <Style Selector="Button.lyric-line.active:pointerover, Button.lyric-line.active:pressed">
-            <Setter Property="RenderTransform" Value="scale(1)" />
+            <Setter Property="RenderTransform" Value="{x:Null}" />
         </Style>
 
         <!-- Word base: full brightness on a line that is not being sung (it reads as plain
@@ -210,8 +178,8 @@
         <!-- The wash (as Now Playing's): the cover blurred to colour alone and stretched over the
              whole screen, darkened more than Now Playing's so white lyrics read on any cover,
              and dithered against banding. Drawn once per cover, never per frame. -->
-        <Image Name="Backdrop" Source="{Binding #HeaderArt.Source, Converter={StaticResource PreBlur}, ConverterParameter=wash}"
-               Stretch="Fill" IsHitTestVisible="False" IsVisible="{Binding !#BlurCover.HasImage}" />
+        <views:WashImage Name="Backdrop" Art="{Binding #HeaderArt.Source}"
+                         Stretch="Fill" IsHitTestVisible="False" IsVisible="{Binding !#BlurCover.HasImage}" />
         <!-- Now Playing Background › Blurred Cover: the cover itself, blurred once per cover (as
              Now Playing's), in the wash's place under the same shade. -->
         <views:BlurredCoverBackdrop Name="BlurCover" Source="{Binding #HeaderArt.Source}"
@@ -275,13 +243,26 @@
                     </Grid>
                     <TextBlock Name="HeaderArtist" Text="{Binding Player.CurrentTrack.Artist}" FontSize="15" Foreground="#99FFFFFF"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <!-- Under the artist (beta 6, #mobile-beta): the row's end holds Play/Pause now. -->
+                    <StackPanel Name="LayerPills" Orientation="Horizontal" Spacing="6" Margin="0,5,0,0">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Path="Lyrics.HasTranslations" />
+                                <Binding Path="Lyrics.HasRomanizations" />
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
+                        <ToggleButton Name="TranslationToggle" Classes="lyrics-pill" Content="{loc:T Mobile.Lyrics.Translation}"
+                                      IsChecked="{Binding Lyrics.ShowTranslation}" IsVisible="{Binding Lyrics.HasTranslations}" />
+                        <ToggleButton Name="RomajiToggle" Classes="lyrics-pill" Content="{loc:T Mobile.Lyrics.Romaji}"
+                                      IsChecked="{Binding Lyrics.ShowRomanization}" IsVisible="{Binding Lyrics.HasRomanizations}" />
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <ToggleButton Name="TranslationToggle" Classes="lyrics-pill" Content="{loc:T Mobile.Lyrics.Translation}"
-                                  IsChecked="{Binding Lyrics.ShowTranslation}" IsVisible="{Binding Lyrics.HasTranslations}" />
-                    <ToggleButton Name="RomajiToggle" Classes="lyrics-pill" Content="{loc:T Mobile.Lyrics.Romaji}"
-                                  IsChecked="{Binding Lyrics.ShowRomanization}" IsVisible="{Binding Lyrics.HasRomanizations}" />
-                </StackPanel>
+                <!-- Beta 6 (#mobile-beta): pause without bringing the faded transport back. The
+                     transport's own glyph and press, at the ⋯'s size. -->
+                <Button Grid.Column="2" Name="HeaderPlayPause" Classes="icon tx" VerticalAlignment="Center"
+                        Command="{Binding Player.TogglePlayPauseCommand}" AutomationProperties.Name="{loc:T Mobile.PlayPause}">
+                    <controls:TransportGlyph Kind="PlayPause" Width="22" Height="22" IsPlaying="{Binding Player.IsPlaying}" />
+                </Button>
                 <Button Grid.Column="3" Name="LyricsMore" Classes="icon" VerticalAlignment="Center"
                         Command="{Binding OpenNowPlayingMenuCommand}" AutomationProperties.Name="{loc:T Mobile.More}">
                     <PathIcon Data="{DynamicResource PhMore}" Width="26" Height="26" />
@@ -315,7 +296,7 @@
             <!-- Keeps Avalonia's render loop awake while the lines play (RenderKeepAlive). -->
             <views:RenderKeepAlive Grid.Row="3" Name="KeepAlive" HorizontalAlignment="Left" VerticalAlignment="Top" />
             <ScrollViewer Grid.Row="3" Name="LyricsScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                          IsVisible="{Binding Lyrics.HasLyrics}">
+                          IsVisible="{Binding Lyrics.HasLyrics}" FlowDirection="LeftToRight">
                 <!-- Rows are built once and handed the next line (RowItemsControl): each line
                      change scrolled a line in, and Avalonia's own path built its row from
                      scratch, ~330 KB for a plain line and ~1 MB for a word-timed one. -->
@@ -324,18 +305,20 @@
                               ClipToBounds="False">
                     <views:RowItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <VirtualizingStackPanel />
+                            <!-- Half a viewport realised past each edge: the lines a compositor glide
+                                 uncovers (LyricsPage.RealisedBuffer). -->
+                            <VirtualizingStackPanel CacheLength="0.5" />
                         </ItemsPanelTemplate>
                     </views:RowItemsControl.ItemsPanel>
                     <views:RowItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="m:LyricLine">
-                            <Button Classes="lyric-line" Classes.active="{Binding IsActive}"
+                            <Button Classes="lyric-line" Classes.active="{Binding IsActive}" views:LineScale.IsActive="{Binding IsActive}"
                                     Background="Transparent" BorderThickness="0" Padding="0" Margin="0,14"
-                                    HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}"
+                                    HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}"
                                     HorizontalContentAlignment="Left"
-                                    RenderTransformOrigin="{Binding Voice, Converter={StaticResource VoiceOrigin}}"
-                                    Opacity="{Binding LineOpacity}"
-                                    Effect="{Binding BlurRadius, Converter={StaticResource BlurToEffect}}"
+                                    RenderTransformOrigin="{Binding Side, Converter={StaticResource VoiceOrigin}}"
+                                    Opacity="{Binding LineOpacity}" views:LineFade.IsEnabled="True"
+                                    views:LineFade.BlurRadius="{Binding BlurRadius}"
                                     AutomationProperties.Name="{Binding Text}"
                                     Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).Lyrics.SeekToLineCommand}"
                                     CommandParameter="{Binding}">
@@ -359,21 +342,22 @@
                                         <Ellipse Width="10" Height="10" Fill="{StaticResource LyricsFg}" />
                                         <Ellipse Width="10" Height="10" Fill="{StaticResource LyricsFg}" />
                                     </StackPanel>
-                                    <TextBlock Text="{Binding Text, Converter={x:Static conv:KeepHangulWordsConverter.Instance}}" FontWeight="Bold"
+                                    <controls:LyricTextBlock Text="{Binding Text, Converter={x:Static conv:KeepHangulWordsConverter.Instance}}" FontWeight="Bold"
                                                TextWrapping="Wrap" Foreground="{StaticResource LyricsFg}" IsVisible="{Binding ShowLineText}"
-                                               TextAlignment="{Binding Voice, Converter={StaticResource VoiceTextAlign}}" />
+                                               TextAlignment="{Binding Side, Converter={StaticResource VoiceTextAlign}}"
+                                               FlowDirection="{Binding IsRightToLeft, Converter={x:Static conv:LyricLineFlowDirectionConverter.Instance}}" />
                                     <!-- Word cells kept for the row's next line (WordItemsControl). -->
                                     <views:WordItemsControl ItemsSource="{Binding Words}" Classes="word-layer" Classes.active="{Binding IsSweepFocused}"
                                                             IsVisible="{Binding ShowWords}" ItemTemplate="{StaticResource WordCell}" ClipToBounds="False">
                                         <views:WordItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" />
+                                                <controls:LyricWrapPanel Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding IsRightToLeft}" />
                                             </ItemsPanelTemplate>
                                         </views:WordItemsControl.ItemsPanel>
                                     </views:WordItemsControl>
                                     <views:WordItemsControl ItemsSource="{Binding BackgroundWords}" Classes="word-layer bg-vocals" Classes.active="{Binding IsSweepFocused}"
                                                             ItemTemplate="{StaticResource WordCell}" ClipToBounds="False"
-                                                            HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}"
+                                                            HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}"
                                                             FontSize="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).Lyrics.LayerFontSize}">
                                         <views:WordItemsControl.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -383,32 +367,34 @@
                                         </views:WordItemsControl.IsVisible>
                                         <views:WordItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" />
+                                                <controls:LyricWrapPanel Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding IsRightToLeft}" />
                                             </ItemsPanelTemplate>
                                         </views:WordItemsControl.ItemsPanel>
                                     </views:WordItemsControl>
-                                    <TextBlock Text="{Binding Transliteration}" TextWrapping="Wrap" Opacity="0.6" FontWeight="SemiBold"
+                                    <controls:LyricTextBlock Text="{Binding Transliteration}" TextWrapping="Wrap" Opacity="0.6" FontWeight="SemiBold"
                                                Foreground="{StaticResource LyricsFg}"
-                                               TextAlignment="{Binding Voice, Converter={StaticResource VoiceTextAlign}}"
+                                               TextAlignment="{Binding Side, Converter={StaticResource VoiceTextAlign}}"
+                                               FlowDirection="{Binding Transliteration, Converter={x:Static conv:LyricTextFlowDirectionConverter.Instance}}"
                                                FontSize="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).Lyrics.LayerFontSize}">
-                                        <TextBlock.IsVisible>
+                                        <controls:LyricTextBlock.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                 <Binding Path="HasTransliteration" />
                                                 <Binding Path="$parent[UserControl].((vm:ShellViewModel)DataContext).Lyrics.ShowRomanization" />
                                             </MultiBinding>
-                                        </TextBlock.IsVisible>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Translation, Converter={x:Static conv:KeepHangulWordsConverter.Instance}}" TextWrapping="Wrap"
+                                        </controls:LyricTextBlock.IsVisible>
+                                    </controls:LyricTextBlock>
+                                    <controls:LyricTextBlock Text="{Binding Translation, Converter={x:Static conv:KeepHangulWordsConverter.Instance}}" TextWrapping="Wrap"
                                                Opacity="0.6" FontWeight="SemiBold" Foreground="{StaticResource LyricsFg}"
-                                               TextAlignment="{Binding Voice, Converter={StaticResource VoiceTextAlign}}"
+                                               TextAlignment="{Binding Side, Converter={StaticResource VoiceTextAlign}}"
+                                               FlowDirection="{Binding Translation, Converter={x:Static conv:LyricTextFlowDirectionConverter.Instance}}"
                                                FontSize="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).Lyrics.LayerFontSize}">
-                                        <TextBlock.IsVisible>
+                                        <controls:LyricTextBlock.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                 <Binding Path="HasTranslation" />
                                                 <Binding Path="$parent[UserControl].((vm:ShellViewModel)DataContext).Lyrics.ShowTranslation" />
                                             </MultiBinding>
-                                        </TextBlock.IsVisible>
-                                    </TextBlock>
+                                        </controls:LyricTextBlock.IsVisible>
+                                    </controls:LyricTextBlock>
                                 </StackPanel>
                             </Button>
                         </DataTemplate>
@@ -432,9 +418,9 @@
             <StackPanel Name="Controls" Margin="{Binding BottomSafePadding}">
                 <StackPanel Margin="24,0,24,8">
                     <views:CapsuleSlider Name="SeekBar" Height="30" Minimum="0" Maximum="{Binding Player.Duration.TotalSeconds}"
-                                         Value="{Binding Player.Position.TotalSeconds, Mode=OneWay}"
+                                         Value="{Binding Player.PositionSeconds, Mode=OneWay}"
                                          AutomationProperties.Name="{loc:T Mobile.PlaybackPosition}" />
-                    <Grid ColumnDefinitions="*,*" Margin="0,-4,0,0">
+                    <Grid Name="TimeRow" ColumnDefinitions="*,*" Margin="0,-4,0,0">
                         <TextBlock Name="ElapsedText" Classes="np-time" Text="{Binding Player.ElapsedText}" HorizontalAlignment="Left" />
                         <TextBlock Grid.Column="1" Name="RemainingText" Classes="np-time" Text="{Binding Player.RemainingText}" HorizontalAlignment="Right" />
                     </Grid>

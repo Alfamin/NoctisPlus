@@ -26,6 +26,9 @@
              group lines center. Same keys exist in LyricsPanelView — keep in sync. -->
         <conv:LyricVoiceToAlignmentConverter x:Key="VoiceAlign"/>
         <conv:NativeLyricAlignmentConverter x:Key="NativeVoiceAlign"/>
+        <conv:LyricLineAlignmentConverter x:Key="LyricLineAlign"/>
+        <conv:LyricLineTextAlignmentConverter x:Key="LyricLineTextAlign"/>
+        <conv:LyricLineFlowDirectionConverter x:Key="LyricLineFlow"/>
         <conv:LyricVoiceToTextAlignmentConverter x:Key="VoiceTextAlign"/>
         <conv:LyricVoiceToItemsAlignmentConverter x:Key="VoiceItemsAlign"/>
         <conv:LyricVoiceToTransformOriginConverter x:Key="VoiceOrigin"/>
@@ -523,10 +526,12 @@
               ClipToBounds="True"
               IsHitTestVisible="False"
               IsVisible="{Binding Player.ShowsLyricsBackgroundMedia}">
+            <!-- IsActive follows the layer's own flag: $self.IsVisible stayed true under the
+                 hidden Grid, so every hidden layer decoded too (11-25). -->
             <controls:VideoBackdrop x:Name="MediaBackdrop"
                                     Source="{Binding Player.LyricsBackgroundMediaPath}"
                                     IsPaused="{Binding Player.LyricsBackgroundHoldsWhilePaused}"
-                                    IsActive="{Binding $self.IsVisible}" />
+                                    IsActive="{Binding Player.ShowsLyricsBackgroundMedia}" />
             <Rectangle Fill="#8C000000"/>
         </Grid>
 
@@ -544,10 +549,11 @@
               IsVisible="{Binding Player.ShowsMusicVideoBackdrop}">
             <controls:VideoBackdrop x:Name="MusicVideoBackdrop"
                                     Source="{Binding Player.CurrentMusicVideoPath}"
+                                    StreamFailedCommand="{Binding Player.MusicVideoStreamFailedCommand}"
                                     SyncPosition="{Binding Player.MusicVideoSyncPosition}"
                                     Rate="{Binding Player.PlaybackRate}"
                                     IsPaused="{Binding !Player.IsPlaying}"
-                                    IsActive="{Binding $self.IsVisible}" />
+                                    IsActive="{Binding Player.ShowsMusicVideoBackdrop}" />
             <Rectangle Fill="#8C000000"/>
         </Grid>
 
@@ -659,6 +665,7 @@
                              Music video audio on). -->
                         <controls:VideoBackdrop x:Name="MusicVideo"
                                                 Source="{Binding Player.CurrentMusicVideoPath}"
+                                                StreamFailedCommand="{Binding Player.MusicVideoStreamFailedCommand}"
                                                 SyncPosition="{Binding Player.MusicVideoSyncPosition}"
                                                 Rate="{Binding Player.PlaybackRate}"
                                                 IsPaused="{Binding !Player.IsPlaying}"
@@ -773,12 +780,53 @@
                             Margin="0,4,0,0"
                             ClipToBounds="True"
                             IsVisible="{Binding Player.CurrentTrack, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <!-- Genres: one link each, opening that genre's page (like the album page's). -->
+                    <ItemsControl x:Name="GenreLinks"
+                                  ItemsSource="{Binding GenreTokens}"
+                                  VerticalAlignment="Center"
+                                  IsVisible="{Binding HasGenreTokens}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ArtistTokenItem">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Classes="link-btn"
+                                            ToolTip.Tip="{loc:T Genres.ShowGenreTip}"
+                                            AutomationProperties.Name="{Binding Name}"
+                                            Command="{Binding $parent[ItemsControl].((vm:LyricsViewModel)DataContext).OpenGenreCommand}"
+                                            CommandParameter="{Binding Name}">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="12"
+                                                   Foreground="{Binding $parent[ItemsControl].((vm:LyricsViewModel)DataContext).LyricsSubtleFg}"/>
+                                    </Button>
+                                    <TextBlock Text="{Binding Separator}"
+                                               FontSize="12"
+                                               VerticalAlignment="Center"
+                                               Foreground="{Binding $parent[ItemsControl].((vm:LyricsViewModel)DataContext).LyricsSubtleFg}"
+                                               IsVisible="{Binding !IsLast}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text=" · "
+                               FontSize="12"
+                               Foreground="{Binding LyricsSubtleFg}"
+                               VerticalAlignment="Center">
+                        <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="{x:False}">
+                                <Binding Path="HasGenreTokens"/>
+                                <Binding Path="HasHeaderFacts"/>
+                            </MultiBinding>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
                     <TextBlock FontSize="12" Foreground="{Binding LyricsSubtleFg}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                         <TextBlock.Text>
-                            <!-- MetadataLine skips empty segments: untagged files (no genre/year)
-                                 otherwise render a stray leading "· 2018 · 24 tracks" dot. -->
+                            <!-- MetadataLine skips empty segments: untagged files (no year)
+                                 otherwise render a stray leading "· 24 tracks" dot. -->
                             <MultiBinding Converter="{StaticResource MetadataLine}" ConverterParameter="track">
-                                <Binding Path="Player.CurrentTrack.GenreDisplay" FallbackValue=""/>
                                 <Binding Path="Player.CurrentTrack.DisplayYear" FallbackValue="0"/>
                                 <!-- Album-wide count (every disc), not the file's per-disc TRCK
                                      total: "9 tracks" on a 19-song, 3-disc album (Discord, aaron 09-21). -->
@@ -829,7 +877,7 @@
                             <!-- Match the adjacent "Lossless" label colour so the badge reads as one
                                  inline element instead of an icon-plus-label with mismatched tones.
                                  No Opacity here — it would dim the icon relative to the text. -->
-                            <Path Data="M8.184,0.35C9.944,0.35 10.703,3.296 11.338,5.238C11.673,3.842 11.497,3.542 11.857,3.542C11.99,3.542 12.126,3.633 12.126,3.798C12.126,3.809 12.123,3.839 12.117,3.883L12.091,4.058C12.02,4.522 11.845,5.494 11.654,6.144C13.198,10.191 14.345,4.861 14.474,3.772C14.493,3.615 14.612,3.542 14.731,3.542C14.891,3.542 15.022,3.662 14.997,3.843C14.72,5.605 14.295,8.35 12.547,8.35C11.582,8.35 11.04,7.595 10.611,6.73C9.54,4.626 9.047,1.093 7.997,1.093C7.66,1.093 7.411,1.444 7.394,1.444C7.362,1.444 7.337,1.301 7.023,0.909C7.322,0.567 7.734,0.35 8.184,0.35ZM2.458,0.354C5.211,0.354 5.456,7.618 7.014,7.618C7.197,7.618 7.394,7.507 7.61,7.256C7.729,7.458 7.851,7.638 7.978,7.796C7.667,8.151 7.28,8.35 6.795,8.35C5.054,8.349 4.306,5.434 3.663,3.466C3.511,4.097 3.432,4.669 3.402,4.925C3.382,5.088 3.263,5.163 3.143,5.163C3.009,5.163 2.874,5.071 2.874,4.908L2.874,4.908L2.877,4.87C2.966,4.223 3.146,3.243 3.347,2.56C3.079,1.858 2.745,1.091 2.252,1.091C1.257,1.091 0.687,3.591 0.527,4.925C0.508,5.088 0.388,5.163 0.268,5.163C0.135,5.163 0,5.071 0,4.908C0,4.896 0.001,4.883 0.002,4.87C0.283,2.836 0.808,0.354 2.458,0.354ZM5.315,0.35C5.809,0.35 6.339,0.608 6.797,1.211C6.822,1.241 7.078,1.639 7.159,1.777C8.277,3.802 8.818,7.627 9.881,7.627C10.065,7.627 10.264,7.513 10.484,7.256C10.604,7.458 10.726,7.638 10.852,7.796C10.542,8.15 10.155,8.35 9.67,8.35C6.933,8.349 6.636,1.09 5.128,1.09C4.788,1.09 4.536,1.444 4.519,1.444C4.487,1.444 4.462,1.301 4.148,0.909C4.455,0.558 4.87,0.35 5.315,0.35Z"
+                            <Path Data="{StaticResource LosslessWaveIcon}"
                                   Fill="{Binding LyricsSubtleFg}" />
                         </Viewbox>
                         <TextBlock Text="{Binding Player.CurrentTrack.AudioQualityBadge}"
@@ -1272,9 +1320,13 @@
                     </LinearGradientBrush>
                 </Border.OpacityMask>
 
+                <!-- Focus never scrolls the lyrics (11-23 feedback): a focused line (Tab, or
+                     the one the window focuses again on Alt+Tab back) was brought into view,
+                     which read as a user scroll and paused following the sung line. -->
                 <ScrollViewer x:Name="LyricsScrollViewer"
                               VerticalScrollBarVisibility="Hidden"
                               HorizontalScrollBarVisibility="Disabled"
+                              BringIntoViewOnFocusChange="False"
                               Padding="24,0,48,0">
                     <!-- Scroll content = lyric lines + the Written-By footer, one extent.
                          The ItemsControl stays this panel's FIRST child at Y=0 with no
@@ -1314,16 +1366,18 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="m:LyricLine">
                                 <!-- Reads its line (UIA read "Avalonia.Controls.StackPanel", 10-13). -->
+                                <!-- Not a Tab stop: Tab goes to the page's controls, not through
+                                     every line of the song (lines still click to seek). -->
                                 <Button Background="Transparent"
                                         Classes="lyric-line-btn"
+                                        IsTabStop="False"
                                         AutomationProperties.Name="{Binding Converter={x:Static helpers:AccessibleNames.ItemName}}"
                                         Classes.active="{Binding IsActive}"
                                         BorderThickness="0"
                                         Padding="0"
                                         Margin="0,10"
                                         MaxWidth="{Binding $parent[ItemsControl].MaxWidth}"
-
-                                        RenderTransformOrigin="{Binding Voice, Converter={StaticResource VoiceOrigin}}"
+                                        RenderTransformOrigin="{Binding Side, Converter={StaticResource VoiceOrigin}}"
                                         HorizontalContentAlignment="Left"
                                         Cursor="Hand"
                                         IsHitTestVisible="{Binding IsClickable}"
@@ -1340,19 +1394,26 @@
                                     </Button.HorizontalAlignment>
                                     <StackPanel HorizontalAlignment="Left"
                                                 MaxWidth="{Binding $parent[ItemsControl].MaxWidth}">
-                                    <Panel HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}">
+                                    <Panel HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}">
                                         <!-- Main text layer (only for lines without word timings; intro uses dots) -->
-                                        <TextBlock Text="{Binding Text}"
+                                        <controls:LyricTextBlock Text="{Binding Text}"
                                                    Classes="lyric-line"
                                                    Classes.active="{Binding IsActive}"
                                                    FontWeight="Bold"
                                                    Foreground="{Binding $parent[UserControl].((vm:LyricsViewModel)DataContext).LyricsPrimaryFg}"
                                                    HorizontalAlignment="Left"
-                                                   TextAlignment="{Binding Voice, Converter={StaticResource VoiceTextAlign}}"
+                                                   FlowDirection="{Binding IsRightToLeft, Converter={StaticResource LyricLineFlow}}"
                                                    MaxWidth="{Binding $parent[ItemsControl].MaxWidth}"
                                                    Opacity="{Binding LineOpacity}"
                                                    IsVisible="{Binding ShowLineText}"
-                                                   TextWrapping="Wrap"/>
+                                                   TextWrapping="Wrap">
+                                            <controls:LyricTextBlock.TextAlignment>
+                                                <MultiBinding Converter="{StaticResource LyricLineTextAlign}">
+                                                    <Binding Path="Voice"/>
+                                                    <Binding Path="IsRightToLeft"/>
+                                                </MultiBinding>
+                                            </controls:LyricTextBlock.TextAlignment>
+                                        </controls:LyricTextBlock>
 
                                         <!-- Word-level karaoke layer. Rendered for word-timed lines whether active
                                              or not, so the wrap geometry never changes on activation (the old
@@ -1467,7 +1528,7 @@
                                                   Classes="word-layer bg-vocals"
                                                   Classes.active="{Binding IsActive}"
                                                   Opacity="{Binding LineOpacity}"
-                                                  HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}"
+                                                  HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}"
                                                   ClipToBounds="False"
                                                   Margin="0,6,0,0"
                                                   FontSize="{Binding $parent[ItemsControl].FontSize, Converter={StaticResource FontScale}, ConverterParameter=0.6}"
@@ -1499,7 +1560,7 @@
                                                   Classes="word-layer romanization"
                                                   Classes.active="{Binding IsActive}"
                                                   Opacity="{Binding LineOpacity}"
-                                                  HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}"
+                                                  HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}"
                                                   ClipToBounds="False"
                                                   Margin="0,6,0,0"
                                                   FontSize="{Binding $parent[ItemsControl].FontSize, Converter={StaticResource FontScale}, ConverterParameter=0.6}"
@@ -1518,56 +1579,58 @@
                                         </ItemsControl.Transitions>
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <controls:LyricWordWrapPanel Line="{Binding}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
+                                                <controls:LyricWrapPanel Orientation="Horizontal" ItemsAlignment="{Binding TransliterationSide, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding TransliterationIsRightToLeft}"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
-                                    <TextBlock Text="{Binding Transliteration}"
+                                    <controls:LyricTextBlock Text="{Binding Transliteration}"
                                                Classes="romanization-text"
                                                FontWeight="Bold"
                                                Foreground="{Binding $parent[UserControl].((vm:LyricsViewModel)DataContext).LyricsPrimaryFg}"
                                                Opacity="{Binding LineOpacity}"
-                                               HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}"
-                                               TextAlignment="{Binding Voice, Converter={StaticResource VoiceTextAlign}}"
+                                               HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}"
+                                               TextAlignment="{Binding Side, Converter={StaticResource VoiceTextAlign}}"
+                                               FlowDirection="{Binding Transliteration, Converter={x:Static conv:LyricTextFlowDirectionConverter.Instance}}"
                                                Margin="0,6,0,0"
                                                FontSize="{Binding $parent[ItemsControl].FontSize, Converter={StaticResource FontScale}, ConverterParameter=0.6}"
                                                MaxWidth="{Binding $parent[ItemsControl].MaxWidth}"
                                                TextWrapping="Wrap">
-                                        <TextBlock.IsVisible>
+                                        <controls:LyricTextBlock.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="{x:False}">
                                                 <Binding Path="ShowTransliterationText"/>
                                                 <Binding Path="$parent[UserControl].((vm:LyricsViewModel)DataContext).ShowRomanization"/>
                                             </MultiBinding>
-                                        </TextBlock.IsVisible>
-                                        <TextBlock.Transitions>
+                                        </controls:LyricTextBlock.IsVisible>
+                                        <controls:LyricTextBlock.Transitions>
                                             <Transitions>
                                                 <DoubleTransition Property="Opacity" Duration="0:0:0.5" Easing="CubicEaseInOut"/>
                                             </Transitions>
-                                        </TextBlock.Transitions>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Translation}"
+                                        </controls:LyricTextBlock.Transitions>
+                                    </controls:LyricTextBlock>
+                                    <controls:LyricTextBlock Text="{Binding Translation}"
                                                Classes="translation-text"
                                                FontWeight="Bold"
                                                Foreground="{Binding $parent[UserControl].((vm:LyricsViewModel)DataContext).LyricsPrimaryFg}"
                                                Opacity="{Binding LineOpacity}"
-                                               HorizontalAlignment="{Binding Voice, Converter={StaticResource VoiceAlign}}"
-                                               TextAlignment="{Binding Voice, Converter={StaticResource VoiceTextAlign}}"
+                                               HorizontalAlignment="{Binding Side, Converter={StaticResource VoiceAlign}}"
+                                               TextAlignment="{Binding Side, Converter={StaticResource VoiceTextAlign}}"
+                                               FlowDirection="{Binding Translation, Converter={x:Static conv:LyricTextFlowDirectionConverter.Instance}}"
                                                Margin="0,6,0,0"
                                                FontSize="{Binding $parent[ItemsControl].FontSize, Converter={StaticResource FontScale}, ConverterParameter=0.6}"
                                                MaxWidth="{Binding $parent[ItemsControl].MaxWidth}"
                                                TextWrapping="Wrap">
-                                        <TextBlock.IsVisible>
+                                        <controls:LyricTextBlock.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="{x:False}">
                                                 <Binding Path="ShowTranslation"/>
                                                 <Binding Path="$parent[UserControl].((vm:LyricsViewModel)DataContext).ShowTranslations"/>
                                             </MultiBinding>
-                                        </TextBlock.IsVisible>
-                                        <TextBlock.Transitions>
+                                        </controls:LyricTextBlock.IsVisible>
+                                        <controls:LyricTextBlock.Transitions>
                                             <Transitions>
                                                 <DoubleTransition Property="Opacity" Duration="0:0:0.5" Easing="CubicEaseInOut"/>
                                             </Transitions>
-                                        </TextBlock.Transitions>
-                                    </TextBlock>
+                                        </controls:LyricTextBlock.Transitions>
+                                    </controls:LyricTextBlock>
                                     </StackPanel>
                                 </Button>
                             </DataTemplate>
@@ -1632,12 +1695,13 @@
                    IsVisible="{Binding !#MusicVideoFullSize.HasVideoStream}"/>
             <controls:VideoBackdrop x:Name="MusicVideoFullSize"
                                     Source="{Binding Player.CurrentMusicVideoPath}"
+                                    StreamFailedCommand="{Binding Player.MusicVideoStreamFailedCommand}"
                                     SyncPosition="{Binding Player.MusicVideoSyncPosition}"
                                     Rate="{Binding Player.PlaybackRate}"
                                     IsPaused="{Binding !Player.IsPlaying}"
                                     Stretch="Uniform"
                                     MaxDecodeSide="1920"
-                                    IsActive="{Binding $self.IsVisible}" />
+                                    IsActive="{Binding Player.ShowsMusicVideoFullSize}" />
         </Grid>
 
         <!-- Audio / Video switch: shown while the song has a music video (Settings → Lyrics
@@ -1664,6 +1728,15 @@
                         Command="{Binding Player.ShowMusicVideoFullSizeCommand}"
                         Content="{loc:T Lyrics.MusicVideoVideoSide}"
                         AutomationProperties.Name="{loc:T Lyrics.MusicVideoVideoSide}"/>
+                <!-- Discord 11-25: a video streamed from YouTube can be the wrong one; this opens
+                     the song's Music Video from YouTube dialog (other results, a link, no video). -->
+                <Button x:Name="WrongMusicVideoButton"
+                        Classes="mv-seg"
+                        Command="{Binding Player.PickMusicVideoCommand}"
+                        Content="{loc:T Lyrics.WrongVideo}"
+                        ToolTip.Tip="{loc:T Lyrics.WrongVideoTip}"
+                        AutomationProperties.Name="{loc:T Lyrics.WrongVideo}"
+                        IsVisible="{Binding Player.IsStreamingMusicVideo}"/>
             </StackPanel>
         </Border>
     </Grid>

@@ -96,6 +96,27 @@ public class SidebarEdgePeekTests
         r.Host.Close();
     }
 
+    /// <summary>11-23 feedback: with "Hide sidebar until hover" and "Hover to expand" both on,
+    /// touching the edge brought the icon rail, and only a second hover on the rail expanded
+    /// it. One touch of the edge now brings the expanded sidebar, and it stays expanded while
+    /// the pointer moves onto it.</summary>
+    [AvaloniaFact]
+    public void Peek_TouchingTheEdge_BringsTheExpandedSidebarAtOnce()
+    {
+        var r = Build(hoverExpand: true);
+        r.Move(2);
+        Assert.True(r.Rail.IsVisible);
+        Assert.Equal(SidebarEdgePeek.ExpandedWidth, r.Rail.Width);
+        Assert.True(r.Expanded);
+        r.Move(120); // onto the expanded rail
+        Assert.Equal(SidebarEdgePeek.ExpandedWidth, r.Rail.Width);
+        Assert.True(r.Expanded);
+        r.Move(900);
+        Assert.False(r.Rail.IsVisible);
+        Assert.False(r.Expanded);
+        r.Host.Close();
+    }
+
     [AvaloniaFact]
     public void Peek_IsPinnedWide_WhenKeepExpandedIsOn()
     {
@@ -125,13 +146,26 @@ public class SidebarEdgePeekTests
     public void KeyboardFocusInsideTheRail_KeepsItOpen()
     {
         var r = Build(hoverExpand: false);
+        // A focusable stand-in for the rail's rows (unbound here, so the real rows are empty),
+        // filling the rail like its real content so the pointer lands on it. Put in before the
+        // rail slides in: swapped in under the resting pointer (as this test did), the old
+        // content took the rail's IsPointerOver with it until Avalonia's next hit test, which
+        // waits for a render tick on the wall clock, and with no CloseDelay here the rail
+        // sometimes tucked away first. The shell's 300 ms CloseDelay rides that out.
+        var target = new Button
+        {
+            Content = "Row",
+            Focusable = true,
+            Background = Avalonia.Media.Brushes.Transparent,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+        };
+        r.Rail.Child = target;
         r.Move(0);
         r.Move(30);
-        // A focusable stand-in for the rail's rows (unbound here, so the real rows are empty).
-        var target = new Button { Content = "Row", Focusable = true };
-        r.Rail.Child = target;
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(target.Focus());
+        Assert.True(r.Peek.IsPeeking);
+        Assert.True(target.Focus(),
+            $"focus refused: peeking {r.Peek.IsPeeking}, rail visible {r.Rail.IsVisible}, rail bounds {r.Rail.Bounds}, row visible {target.IsEffectivelyVisible}");
         Dispatcher.UIThread.RunJobs();
 
         r.Move(700); // pointer back on the page, focus still in the rail

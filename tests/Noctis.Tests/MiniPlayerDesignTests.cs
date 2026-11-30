@@ -208,7 +208,7 @@ public class MiniPlayerDesignTests
     public MiniPlayerDesignTests(ITestOutputHelper output) => _out = output;
 
     [AvaloniaTheory]
-    [InlineData("Classic", "SeekSlider")]
+    [InlineData("Classic", "CardSeekSlider")]
     [InlineData("Pill", "PillSeekSlider")]
     [InlineData("Sleeve", "SleeveSeekSlider")]
     public async Task SeekBar_PressDragRelease_SeeksThePlayer(string style, string sliderName)
@@ -271,9 +271,13 @@ public class MiniPlayerDesignTests
             vm.ToggleQueueDrawerCommand.Execute(null);
             await PumpFor(400);
             Assert.Equal(MiniDrawer.Queue, vm.Drawer);
-            vm.ToggleVolumeDrawerCommand.Execute(null);
-            await PumpFor(400);
-            Assert.Equal(MiniDrawer.Volume, vm.Drawer);
+            // Volume is no drawer: it swaps into the design card's own seek row.
+            vm.ToggleVolumeCommand.Execute(null);
+            await PumpFor(200);
+            Assert.True(vm.IsVolumeShown);
+            Assert.True(win.FindControl<Slider>("PillVolumeSlider")!.IsEffectivelyVisible);
+            Assert.False(win.FindControl<Slider>("PillSeekSlider")!.IsEffectivelyVisible);
+            vm.ToggleVolumeCommand.Execute(null);
             vm.CloseDrawerCommand.Execute(null);
             await PumpFor(400);
 
@@ -349,7 +353,7 @@ public class MiniPlayerDesignTests
         await PumpFor(200);
         try
         {
-            vm.ToggleVolumeDrawerCommand.Execute(null);
+            vm.ToggleQueueDrawerCommand.Execute(null);
             await PumpFor(150); // mid-slide
             vm.SetDesignCommand.Execute("Pill");
             await PumpFor(700);
@@ -695,6 +699,45 @@ public class MiniPlayerDesignTests
             Assert.Equal(MiniPlayerForm.Sleeve, vm.Form);
             Assert.Equal(sw, win.Width, 1.0);
             Assert.Equal(sh, win.Height, 1.0);
+        }
+        finally { win.Close(); }
+    }
+
+    // Discord 11-24 (Mantis): Hide Lyrics hands back the form the split came from (a small card),
+    // so there was no way to drop the lyrics and keep the full-height cover. "…" ▸ Full Artwork
+    // jumps to the tall artwork card from any classic form, the lyrics split included.
+    [AvaloniaFact]
+    public async Task FullArtwork_FromTheLyricsSplit_LandsOnTheTallArtworkCard()
+    {
+        EnsureAppResources();
+        var vm = MakeViewModel();
+        var win = new MiniPlayerWindow { DataContext = vm, Width = 420, Height = 188 };
+        win.Show();
+        await PumpFor(200);
+        try
+        {
+            Assert.Equal(MiniPlayerForm.Bar, vm.Form);
+            Assert.True(vm.ShowFullArtworkMenuItem);
+
+            vm.ToggleLyricsFormCommand.Execute(null);
+            await PumpUntil(() => vm.Form == MiniPlayerForm.Lyrics, 3000);
+            Assert.Equal(MiniPlayerForm.Lyrics, vm.Form);
+            Assert.True(vm.ShowFullArtworkMenuItem);
+
+            var (aw, ah) = MiniPlayerViewModel.CanonicalSize(MiniPlayerForm.LargeIcon);
+            vm.ShowFullArtworkCommand.Execute(null);
+            await PumpUntil(() => vm.Form == MiniPlayerForm.LargeIcon
+                                  && Math.Abs(win.Width - aw) <= 1.0 && Math.Abs(win.Height - ah) <= 1.0, 3000);
+            Assert.Equal(MiniPlayerForm.LargeIcon, vm.Form);
+            Assert.Equal(aw, win.Width, 1.0);
+            Assert.Equal(ah, win.Height, 1.0);
+            // Already there: the item leaves the menu.
+            Assert.False(vm.ShowFullArtworkMenuItem);
+
+            // A fixed design keeps its own form: no Full Artwork there.
+            vm.Settings.IsMiniStyleSleeve = true;
+            await PumpFor(100);
+            Assert.False(vm.ShowFullArtworkMenuItem);
         }
         finally { win.Close(); }
     }

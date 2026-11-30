@@ -27,7 +27,7 @@ namespace Noctis.Tests;
 
 /// <summary>
 /// Owner 11-02: the round buttons at the top-right of every library page follow one order
-/// (page option · Filter · Sort · View · shuffle icon + primary pill · Cover Flow), the same
+/// (page option · Filter · Sort · View · Shuffle pill + primary pill · Cover Flow), the same
 /// function wears the same glyph on every page, and every button is named. The corner
 /// panel is lifted out of an unshown MainWindow (showing it runs app startup) and fed a
 /// TopBarViewModel set up the way MainWindowViewModel sets it up for each page.
@@ -147,8 +147,9 @@ public class TopBarCornerOrderTests
     // GitHub #164: Albums wears the grid / album carousel toggle in the Cover Flow icon's place.
     [InlineData("Albums", "Filter|Sort|View|AlbumCarousel")]
     [InlineData("Artists", "Filter|Sort|View|CoverFlow")]
-    [InlineData("Folders", "Folder|Sort|Shuffle|Pill:Play|CoverFlow")]
-    [InlineData("Favorites", "Shuffle|Pill:Play|CoverFlow")]
+    // 11-23 feedback: Shuffle is the Songs page's accent pill on every page, not a grey icon.
+    [InlineData("Folders", "Folder|Sort|Pill:Shuffle|Pill:Play|CoverFlow")]
+    [InlineData("Favorites", "Pill:Shuffle|Pill:Play|CoverFlow")]
     [InlineData("Playlists", "Sort|Pill:New|CoverFlow")]
     public void CornerButtons_OneOrderAndGlyphPerFunction_NamedAndTabbedLeftToRight(string page, string expected)
     {
@@ -178,6 +179,60 @@ public class TopBarCornerOrderTests
             Assert.All(buttons, b => Assert.False(b.IsSet(KeyboardNavigation.TabIndexProperty), $"{page}: TabIndex set on {Kind(b)}"));
         }
         finally { window.Close(); }
+    }
+
+    /// <summary>
+    /// Discord 11-26 (Halil): a sort or filter away from its default used to wear a small dot in the
+    /// accent colour (red by default) at the button's corner, which read as an unread notification
+    /// that never went away. Now the button's own icon takes the accent instead, no corner dot.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("Albums", "SortIcon")]
+    [InlineData("Albums", "FilterIcon")]
+    [InlineData("Songs", "SortIcon")]
+    [InlineData("Songs", "FilterIcon")]
+    [InlineData("Artists", "SortIcon")]
+    [InlineData("Artists", "FilterIcon")]
+    [InlineData("Playlists", "SortIcon")]
+    [InlineData("Folders", "SortIcon")]
+    public void ChangedSortOrFilter_TintsTheIcon_NoNotificationDot(string page, string iconKey)
+    {
+        Action<TopBarViewModel> changed = vm =>
+        {
+            switch (page)
+            {
+                case "Albums": vm.AlbumSortMode = "random"; vm.QualityFilterLabel = "Lossless"; break;
+                case "Songs": vm.PageSortColumn = "Title"; vm.PageShowOnlyFavorites = true; break;
+                case "Artists": vm.ArtistSortMode = "songs"; vm.IsArtistSmallFilterActive = true; break;
+                case "Playlists": vm.PlaylistSortMode = "name"; break;
+                case "Folders": vm.FoldersSortMode = "modified-newest"; break;
+            }
+        };
+        var setup = Pages.Single(p => p.Page == page).Setup;
+
+        foreach (var active in new[] { false, true })
+        {
+            var (window, corner) = Mount(vm =>
+            {
+                setup(vm);
+                if (page == "Songs") vm.PageSortAscending = false; // Date Added, newest first = the default
+                if (active) changed(vm);
+            });
+            try
+            {
+                Assert.DoesNotContain(corner.GetVisualDescendants().OfType<Border>(),
+                    b => b.Classes.Contains("corner-dot") && b.IsEffectivelyVisible);
+                Application.Current!.TryGetResource(iconKey, null, out var glyph);
+                var button = VisibleButtons(corner).Single(b =>
+                    ReferenceEquals(b.GetLogicalDescendants().OfType<PathIcon>().FirstOrDefault()?.Data, glyph));
+                var icon = button.GetLogicalDescendants().OfType<PathIcon>().First();
+                var accent = (icon.TryFindResource("AccentColorBrush", icon.ActualThemeVariant, out var a) ? a : null) as ISolidColorBrush;
+                var isAccent = icon.Foreground is ISolidColorBrush fg && accent != null && fg.Color == accent.Color;
+                Assert.Equal(active, button.Classes.Contains("active"));
+                Assert.True(active == isAccent, $"{page} {iconKey}: icon {icon.Foreground} vs accent {accent}");
+            }
+            finally { window.Close(); }
+        }
     }
 
     [Fact]

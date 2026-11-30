@@ -142,6 +142,17 @@ public interface ILibraryService
     Task RemoveTracksAsync(IEnumerable<Guid> ids);
 
     /// <summary>
+    /// A music folder was taken out of the list: its songs leave the library now, not only when
+    /// the rescan that follows finishes. That rescan can take minutes, a desktop scan that finds
+    /// any folder unreachable is abandoned, and a quit mid-scan saves a checkpoint that keeps every
+    /// song it started with, so the songs stayed. Songs still under one of
+    /// <paramref name="remainingFolders"/> (or a folder include rule), songs added on their own and
+    /// the phone's desktop songs stay. Nothing is excluded and the user-state journal is kept, so
+    /// adding the folder again brings the songs back with their play counts, ratings and favorites.
+    /// </summary>
+    Task RemoveFolderTracksAsync(string folder, IReadOnlyCollection<string> remainingFolders) => Task.CompletedTask;
+
+    /// <summary>
     /// Phone app: replaces the whole <see cref="SourceType.NoctisServer"/> set (the signed-in
     /// desktop's songs) with <paramref name="tracks"/>; local tracks are untouched. A song
     /// already present keeps its instance when its catalog metadata is unchanged, or keeps its
@@ -153,9 +164,10 @@ public interface ILibraryService
     Task ReplaceRemoteTracksAsync(IReadOnlyCollection<Track> tracks, CancellationToken ct = default)
         => throw new NotSupportedException();
 
-    /// <summary>Phone app sign-out: drops every <see cref="SourceType.NoctisServer"/> track
-    /// (and covers no remaining track uses), rebuilds, saves, raises <see cref="LibraryUpdated"/>.</summary>
-    Task RemoveRemoteTracksAsync() => throw new NotSupportedException();
+    /// <summary>Phone app sign-out: drops every <see cref="SourceType.NoctisServer"/> track but those
+    /// in <paramref name="keep"/> (downloads a sign-out keeps; null = none), and covers no remaining
+    /// track uses; rebuilds, saves, raises <see cref="LibraryUpdated"/>.</summary>
+    Task RemoveRemoteTracksAsync(IReadOnlySet<Guid>? keep = null) => throw new NotSupportedException();
 
     /// <summary>
     /// Updates the on-disk location of tracks that have been moved/renamed, preserving
@@ -212,6 +224,18 @@ public interface ILibraryService
     /// <summary>Sets/clears the snooze expiry on the given tracks and saves the library.</summary>
     Task SetTracksSnoozedAsync(IReadOnlyList<Track> tracks, DateTime? until);
 
+    /// <summary>
+    /// User state from another device (sync) as one change: <paramref name="apply"/> sets every
+    /// field, then one save (so one sync-ledger record, of the whole new state) and the file tags
+    /// when the rating or "not liked" changed. A save per field let the ledger's background record
+    /// catch the track half applied and stamp the old rating as a newer change of this computer.
+    /// </summary>
+    Task ApplyTrackUserStateAsync(Track track, Action<Track> apply)
+    {
+        apply(track);
+        return SaveTrackUserStateAsync(new[] { track });
+    }
+
     /// <summary>Rebuilds indexes and raises LibraryUpdated after a track's metadata has been edited.</summary>
     void NotifyMetadataChanged();
 
@@ -236,6 +260,17 @@ public interface ILibraryService
     Task<AlbumGroupResult> MoveToAlbumAsync(IReadOnlyList<Track> tracks, string album, string albumArtist,
         CancellationToken ct = default) => Task.FromResult(new AlbumGroupResult(Guid.Empty, 0, Array.Empty<string>()));
 
+    /// <summary>
+    /// Undo Grouping (Discord 11-27): puts the songs of <paramref name="tracks"/> that a
+    /// <see cref="GroupIntoAlbumAsync"/> or <see cref="MoveToAlbumAsync"/> changed back on what
+    /// they had before (<see cref="AlbumUndo"/>), in the library and in the files. Songs edited
+    /// since, or grouped by older builds, are left alone. Failures, cover carry, rebuild, save and
+    /// LibraryUpdated as <see cref="GroupIntoAlbumAsync"/>; the result's Grouped is how many songs
+    /// went back.
+    /// </summary>
+    Task<AlbumGroupResult> UndoAlbumGroupingAsync(IReadOnlyList<Track> tracks, CancellationToken ct = default)
+        => Task.FromResult(new AlbumGroupResult(Guid.Empty, 0, Array.Empty<string>()));
+
     /// <summary>GitHub #193: whether the automatic album grouping (#178) is on.</summary>
     bool AlbumGroupingEnabled => true;
 
@@ -248,6 +283,10 @@ public interface ILibraryService
 
     /// <summary>Undoes <see cref="LinkAlbumTracksAsync"/>.</summary>
     Task UnlinkAlbumTracksAsync(Guid albumId, Guid sourceAlbumId) => Task.CompletedTask;
+
+    /// <summary>Replaces every link at once (the phone takes the computer's links at each sync):
+    /// saved, rebuilt, LibraryUpdated; nothing happens when they are the same.</summary>
+    Task SetAlbumLinksAsync(IReadOnlyList<AlbumLink> links) => Task.CompletedTask;
 
     /// <summary>
     /// GitHub #193: switches the automatic album grouping (#178) on or off and rebuilds right

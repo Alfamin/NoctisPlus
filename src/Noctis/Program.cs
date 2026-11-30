@@ -439,32 +439,17 @@ internal class Program
         // font manager automatically, but on macOS/Linux that lookup doesn't
         // reliably engage for embedded fonts, so Korean/Japanese/Chinese lyrics
         // rendered as "?" boxes. Provide an explicit fallback chain of each
-        // platform's stock CJK-capable fonts.
+        // platform's stock CJK-capable fonts. Arabic-script text (Persian, Arabic, Urdu) draws
+        // in the bundled Vazirmatn on every platform, ahead of the platform faces (#269).
         if (OperatingSystem.IsMacOS())
         {
-            builder = builder.With(new Avalonia.Media.FontManagerOptions
-            {
-                FontFallbacks = new[]
-                {
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("PingFang SC") },
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Hiragino Sans") },
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Apple SD Gothic Neo") },
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Apple Color Emoji") },
-                }
-            });
+            builder = builder.With(ScriptFonts.Options(
+                "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "Apple Color Emoji"));
         }
         else if (OperatingSystem.IsLinux())
         {
-            builder = builder.With(new Avalonia.Media.FontManagerOptions
-            {
-                FontFallbacks = new[]
-                {
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Noto Sans CJK SC") },
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Noto Sans CJK KR") },
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Noto Sans CJK JP") },
-                    new Avalonia.Media.FontFallback { FontFamily = new Avalonia.Media.FontFamily("Noto Color Emoji") },
-                }
-            });
+            builder = builder.With(ScriptFonts.Options(
+                "Noto Sans CJK SC", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Color Emoji"));
 
             // Escape hatch for GPU/driver rendering trouble on Linux (issue #26:
             // heavy stutter + windows flashing transparent on Arch/X11).
@@ -480,6 +465,11 @@ internal class Program
                     RenderingMode = new[] { X11RenderingMode.Software }
                 });
             }
+        }
+        else
+        {
+            // Windows finds CJK and emoji faces on its own; only the Arabic-script face is named.
+            builder = builder.With(ScriptFonts.Options());
         }
 
         return builder;
@@ -544,6 +534,8 @@ internal class Program
         services.AddSingleton<ArtistInfoService>();
         services.AddSingleton<SimilarArtistsService>();
         services.AddSingleton<ITunesArtworkService>();
+        // GitHub #267: one Discogs client for the app, so every genre lookup shares its pacing.
+        services.AddSingleton(sp => new DiscogsGenreService(sp.GetRequiredService<HttpClient>()));
         services.AddSingleton<UpdateService>();
         services.AddSingleton<ShortcutService>();
         services.AddSingleton<ILrcLibService, LrcLibService>();
@@ -555,6 +547,8 @@ internal class Program
             new LrcRedLyricsService(sp.GetRequiredService<HttpClient>(), LrcRedLyricsService.CreateModelHttpClient()));
         services.AddSingleton<IUnisonLyricsService, UnisonLyricsService>();
         services.AddSingleton<ILrcMuxLyricsService, LrcMuxLyricsService>();
+        services.AddSingleton<IGeniusLyricsService>(sp =>
+            new GeniusLyricsService(GeniusLyricsService.CreateHttpClient() ?? sp.GetRequiredService<HttpClient>()));
         services.AddSingleton<IYouTubeMusicLyricsService, YouTubeMusicLyricsService>();
         services.AddSingleton<IPlayHistoryService, PlayHistoryService>();
         services.AddSingleton<PhoneHandoffInbox>();
@@ -653,7 +647,8 @@ internal class Program
                     list.AddRange(Services.Lyrics.OnlineLyricsSource.BuiltIns(
                             sp.GetRequiredService<IMusixmatchService>(), sp.GetRequiredService<IKugouLyricsService>(),
                             sp.GetRequiredService<IYouTubeMusicLyricsService>(), sp.GetRequiredService<ILrcRedLyricsService>(),
-                            sp.GetRequiredService<IUnisonLyricsService>(), sp.GetRequiredService<ILrcMuxLyricsService>())
+                            sp.GetRequiredService<IUnisonLyricsService>(), sp.GetRequiredService<ILrcMuxLyricsService>(),
+                            sp.GetRequiredService<IGeniusLyricsService>())
                         .Select(x => new Services.Lyrics.LyricsBulkSource(x.Name, x.IsEnabled, x.SearchAsync) { MinInterval = x.MinInterval }));
                     return list;
                 },
@@ -670,7 +665,10 @@ internal class Program
             new Services.LyricsStudio.LyricsStudioEngine(
                 sp.GetRequiredService<IAudioConverterService>(),
                 sp.GetRequiredService<ILrcLibService>(),
-                sp.GetRequiredService<IPersistenceService>()));
+                sp.GetRequiredService<IPersistenceService>(),
+                // GitHub #265: Genius' plain lyrics when LRCLIB has none, while on in Settings.
+                sp.GetRequiredService<IGeniusLyricsService>(),
+                () => App.Services?.GetService<MainWindowViewModel>()?.Settings.GetSettings().GeniusEnabled ?? true));
 
         // Send to Folder (MusicBee-style copy to a drive/folder). With the library and the
         // watcher, a Move relocates the tracks like Organize Files (GitHub #121).
@@ -683,7 +681,16 @@ internal class Program
             new Services.YouTube.YtDlpTool(
                 sp.GetRequiredService<HttpClient>(),
                 sp.GetRequiredService<IPersistenceService>().DataDirectory,
-                () => App.Services?.GetService<MainWindowViewModel>()?.Settings.GetSettings().YtDlpPath ?? string.Empty));
+                () => App.Services?.GetService<MainWindowViewModel>()?.Settings.GetSettings().YtDlpPath ?? string.Empty,
+                // Settings › Lyrics › Music videos › Use my browser's YouTube sign-in (11-25).
+                () => App.Services?.GetService<MainWindowViewModel>()?.Settings.MusicVideoCookiesFromBrowser));
+        // Discord #feedback 11-25: music videos streamed from YouTube behind the lyrics; the
+        // per-song choices live in music_video_choices.json.
+        services.AddSingleton<Services.YouTube.MusicVideoStreamService>(sp =>
+            new Services.YouTube.MusicVideoStreamService(
+                sp.GetRequiredService<Services.YouTube.YtDlpTool>(),
+                new Services.YouTube.MusicVideoChoiceStore(Path.Combine(
+                    sp.GetRequiredService<IPersistenceService>().DataDirectory, "music_video_choices.json"))));
 
         // Background BPM/key analysis pipeline. Decodes via ffmpeg out-of-process
         // (reusing AudioConverterService for ffmpeg discovery) and runs managed DSP;

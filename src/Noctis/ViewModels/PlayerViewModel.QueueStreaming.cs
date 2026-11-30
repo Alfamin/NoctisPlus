@@ -90,7 +90,7 @@ public partial class PlayerViewModel
             var track = await StopWaitingOn(pending.Source.PreparePlaybackAsync(pending.Song, pending.Keep, wait.Token), wait.Token);
             if (stop.IsCancellationRequested || !ReferenceEquals(_onlinePlay, stop)) return;
             _onlinePlay = null;
-            _streamFailures = 0;
+            _queueStreamFailures = 0;
             var real = _library.Tracks.FirstOrDefault(t => t.Id == track.Id) ?? track;
             if (_resumeTrackId == standIn.Id) _resumeTrackId = real.Id;
             SwapStandIn(standIn, real);
@@ -113,10 +113,10 @@ public partial class PlayerViewModel
             {
                 _onlinePlay = null;
                 IsPreparingOnlinePlayback = false;
-                if (!pending.Source.CanDownload || ++_streamFailures >= 3)
+                if (!pending.Source.CanDownload || ++_queueStreamFailures >= 3)
                 {
                     DropStandIns();
-                    _streamFailures = 0;
+                    _queueStreamFailures = 0;
                     if (!pending.Source.CanDownload && !_askedSignIn) { _askedSignIn = true; pending.Source.RequestSignIn(); }
                 }
                 // On a later turn: a failure right away happens inside the queue's own advance, which ignores a nested
@@ -173,7 +173,7 @@ public partial class PlayerViewModel
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
     }
-    private int _streamFailures;
+    private int _queueStreamFailures;
     private bool _askedSignIn;
 
     /// <summary>Pause or Previous while the next song is still being fetched: stop fetching and put it back as next (the

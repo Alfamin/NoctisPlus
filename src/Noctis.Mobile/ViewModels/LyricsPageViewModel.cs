@@ -96,6 +96,21 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
     /// <summary>The lines the page shows: synced, or plain (pre-activated, never swept).</summary>
     public BulkObservableCollection<LyricLine> Lines { get; } = new();
 
+    /// <summary>
+    /// Marks which lines read right to left, by their own letters and the desktop's rule
+    /// (TextDirection.LineDirections, #269): a Persian line sits right with its words from the
+    /// right, an English line left, whatever the song's other lines or the phone's language.
+    /// </summary>
+    internal static void ApplyLineDirections(IReadOnlyList<LyricLine> lines)
+    {
+        var texts = new string[lines.Count];
+        for (var i = 0; i < texts.Length; i++) texts[i] = lines[i].Text ?? "";
+        var rtl = new bool[texts.Length];
+        Noctis.Controls.TextDirection.LineDirections(texts, rtl);
+        for (var i = 0; i < texts.Length; i++)
+            if (lines[i].IsRightToLeft != rtl[i]) lines[i].SetRightToLeft(rtl[i]);
+    }
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WantsFrames))] private bool _isSynced;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusText), nameof(ShowsEmptyState))] private bool _hasLyrics;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusText), nameof(ShowsEmptyState))] private bool _isLoading;
@@ -178,6 +193,68 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
     /// <summary>True while the page should run its per-frame loop.</summary>
     public bool WantsFrames => IsSynced && _nowPlaying.IsPlaying;
 
+    // Some line carries word timing (a sweep, held notes, word float): those move every frame.
+    private bool _hasWordTiming;
+
+    /// <summary>
+    /// Whether the lines move on every frame now: a word-timed song sweeps its words, and the
+    /// "..." intro and interlude dots fill. Plain synced lines (LRC) only change when a line
+    /// starts (or, with a known end, stops overlapping the next), so between those the page needs
+    /// no frames (<see cref="MsToNextChange"/>): S23 (11-22), the render thread ran 63% at
+    /// 120 Hz on an LRC song whose line changed every few seconds.
+    /// </summary>
+    public bool AnimatesEveryFrame
+    {
+        get
+        {
+            if (_hasWordTiming) return true;
+            foreach (var i in _timeline.ActiveIndices)
+                if (i >= 0 && i < Lines.Count && Lines[i].IsIntroPlaceholder) return true;
+            return false;
+        }
+    }
+
+    /// <summary>Plain lines activate this early on the audible clock (the timeline's line lookahead).</summary>
+    private static readonly double LineLookaheadMs = WordLookaheadMs + LineMotion.HalfTravelMs;
+
+    /// <summary>
+    /// Milliseconds of audio until the plain lines next change, at wall time
+    /// <paramref name="nowMs"/>: 0 when the shown line is already stale (a seek, or frames that
+    /// stopped across a start), infinity when nothing is left to change. Estimated from the last
+    /// position poll, without touching the frame clock.
+    /// </summary>
+    public double MsToNextChange(double nowMs)
+    {
+        if (!IsSynced || Lines.Count == 0) return double.PositiveInfinity;
+        var raw = _nowPlaying.Position.TotalMilliseconds;
+        var rawAt = Volatile.Read(ref _polled) is { } polled && polled.Ms == raw ? polled.AtMs : nowMs;
+        var audible = raw + (_nowPlaying.IsPlaying ? Math.Max(0, nowMs - rawAt) : 0) - _player.OutputLatency.TotalMilliseconds;
+        var clock = audible + LineLookaheadMs;
+        // The newest line started on that clock; the timeline shows another one (or none) only
+        // when it has not caught up yet.
+        var started = -1;
+        var next = double.PositiveInfinity;
+        for (var i = 0; i < Lines.Count; i++)
+        {
+            if (Lines[i].Timestamp is not { } start) continue;
+            if (start.TotalMilliseconds <= clock) started = i;
+            else
+            {
+                next = start.TotalMilliseconds - clock;
+                break;
+            }
+        }
+        if (started >= 0 && started != _timeline.ActiveIndex) return 0;
+        // A lit line with a known end leaves the set when it ends (an overlapping voice).
+        foreach (var i in _timeline.ActiveIndices)
+        {
+            if (i < 0 || i >= Lines.Count || LyricsTimeline.SungEnd(Lines[i]) is not { } end) continue;
+            var left = end.TotalMilliseconds - clock;
+            if (left > 0 && left < next) next = left;
+        }
+        return Math.Max(0, next);
+    }
+
     public string StatusText =>
         IsSearchingOnline ? Loc.T("Mobile.Lyrics.Searching")
         : IsLoading ? Loc.T("Mobile.Lyrics.Loading")
@@ -214,11 +291,14 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
     internal static TimeSpan SliderSaveDelay { get; set; } = TimeSpan.FromMilliseconds(350);
 
     /// <summary>Settings first (layer toggles, opacity floor, split-word joining), then the current track.</summary>
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => InitializeAsync(null);
+
+    /// <param name="saved">The start's one read (ShellViewModel.InitializeAsync); null = read here.</param>
+    public async Task InitializeAsync(AppSettings? saved)
     {
         try
         {
-            var settings = await _persistence.LoadSettingsAsync();
+            var settings = saved ?? await _persistence.LoadSettingsAsync();
             // A switch flipped while this load ran keeps the user's value, not the file's: the
             // load used to put the saved value back, and the flip was lost (never saved either).
             _applyingSaved = true;
@@ -362,15 +442,33 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>What each song's lookup found (no sidecar, its tags' lyrics), so its next play skips
+    /// those slow provider calls (<see cref="LyricsLookupCache"/>). Phone songs only: a desktop
+    /// song's lyrics come from the desktop (RemoteLyricsFileAccess), which may gain them later.</summary>
+    public LyricsLookupCache Lookups { get; } = new();
+
+    /// <summary>A rescan finished: sidecars may have come or gone, so every song is looked up
+    /// afresh (folder listings too).</summary>
+    public void ForgetLookups()
+    {
+        Lookups.Clear();
+        _files.ForgetFolders();
+    }
+
     private async Task LoadAsync(Track? track)
     {
         var generation = ++_generation;
         Interlocked.Exchange(ref _onlineLookupStop, null)?.Cancel();
+        // Loading before anything is cleared, and the result in place before it ends: the empty
+        // state ("No Lyrics") never shows for a song still being looked up, not even between two
+        // of these writes (beta 6: blank, then "No Lyrics" for a moment, then the lyrics).
+        IsLoading = track != null;
         _timeline.Reset();
         _clock.Reset();
         ActiveLineIndex = -1;
         ScrollLineIndex = -1;
         Lines.ReplaceAll(Array.Empty<LyricLine>());
+        _hasWordTiming = false;
         IsSynced = false;
         HasLyrics = false;
         HasTranslations = false;
@@ -382,19 +480,19 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
         OnlineProvider = null;
         OnlineAudioFitVerified = false;
         Source = LyricsSource.None;
-        if (track == null)
-        {
-            IsLoading = false;
-            return;
-        }
+        if (track == null) return;
 
-        IsLoading = true;
         var join = JoinSplitWords;
         var prepare = PrepareTrack;
+        var lookups = Lookups;
         LoadedLyrics result;
         try
         {
-            result = await _runBackground(() => LyricsLoader.Load(Prepared(track, prepare), _files, join));
+            result = await _runBackground(() =>
+            {
+                var prepared = Prepared(track, prepare);
+                return LyricsLoader.Load(prepared, _files, join, prepared.SourceType == SourceType.NoctisServer ? null : lookups);
+            });
         }
         catch (Exception ex)
         {
@@ -454,14 +552,16 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
             }
         }
 
-        IsLoading = false;
         Source = result.Source;
+        ApplyLineDirections(result.Lines);
         Lines.ReplaceAll(result.Lines);
+        _hasWordTiming = result.Lines.Any(l => l.HasWords || l.HasBackgroundWords || l.HasTransliterationWords);
         IsSynced = result.IsSynced;
         HasLyrics = result.Lines.Count > 0;
         IsRawFallback = result.Source == LyricsSource.SidecarUnparsed;
         HasTranslations = result.Lines.Any(l => l.HasTranslation);
         HasRomanizations = result.Lines.Any(l => l.HasTransliteration);
+        IsLoading = false;
         if (IsSynced)
         {
             ApplyOpacities(-1);
@@ -630,7 +730,7 @@ public sealed partial class LyricsPageViewModel : ObservableObject, IDisposable
             // the line just sung is a soft ghost under the header.
             if (distance > 0 && i < active) distance++;
             var ramp = distance < OpacityRamp.Length ? OpacityRamp[distance] : 0;
-            var blur = IsBrowsing ? 0 : distance < BlurRamp.Length ? BlurRamp[distance] : FarBlur;
+            var blur = IsBrowsing || Services.LyricsDiagnostics.NoLineBlur ? 0 : distance < BlurRamp.Length ? BlurRamp[distance] : FarBlur;
             Set(line, Math.Max(ramp, floor), blur);
         }
 

@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Noctis.Helpers;
+using Noctis.Localization;
 using Noctis.Models;
 using Noctis.Services;
 
@@ -34,6 +35,19 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
 
     /// <summary>Saved scroll offset for restoring position after navigation.</summary>
     public double SavedScrollOffset { get; set; }
+
+    /// <summary>The song the page was opened for (the playing song's title in the island,
+    /// View Album on a song): the page glides it into view and washes it once. Taken by the
+    /// view on first show, so Back to this page restores its scroll instead.</summary>
+    public Guid? RevealTrackId { get; set; }
+
+    /// <summary>Returns <see cref="RevealTrackId"/> and clears it.</summary>
+    public Guid? TakeRevealTrackId()
+    {
+        var id = RevealTrackId;
+        RevealTrackId = null;
+        return id;
+    }
 
     [ObservableProperty] private Album _album;
     [ObservableProperty] private Bitmap? _albumArt;
@@ -96,6 +110,9 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
     /// <summary>Settings → Album Page → Tint whole page: the tint also runs under Other
     /// Versions / More By; true without a settings VM.</summary>
     public bool TintWholePage => _settings?.AlbumPageTintWholePage ?? AppSettings.AlbumPageTintWholePageDefault;
+
+    /// <summary>Settings › Show Star Ratings (Discord 11-24, Halil): the track rows' stars; true without a settings VM.</summary>
+    public bool ShowStarRatings => _settings?.ShowStarRatings ?? true;
     [ObservableProperty] private bool _isLightTint;
 
     /// <summary>Whether the tint runs under the floating player island right now (set by the
@@ -114,6 +131,9 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private IBrush _tintButtonBorder = Brushes.Transparent;
     [ObservableProperty] private IBrush _tintIconBrush = Brushes.White;
     [ObservableProperty] private IBrush _tintHeartBrush = new SolidColorBrush(AlbumTintPalette.HeartRed);
+    /// <summary>The header's artist links on a tint: the accent, moved lighter or darker until
+    /// it reads on the page (AlbumTintPalette.HeaderColours.Link).</summary>
+    [ObservableProperty] private IBrush _tintLinkBrush = Brushes.White;
     [ObservableProperty] private Guid? _currentPlayingTrackId;
     [ObservableProperty] private bool _isPlayerPlaying;
     [ObservableProperty] private string _albumDescription = string.Empty;
@@ -339,6 +359,8 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
                     Dispatcher.UIThread.Post(ReapplyTint);
                 else if (e.PropertyName == nameof(SettingsViewModel.AlbumPageTintWholePage))
                     Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(TintWholePage)));
+                else if (e.PropertyName == nameof(SettingsViewModel.ShowStarRatings))
+                    Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(ShowStarRatings)));
             };
             _settings.PropertyChanged += _settingsPropertyChangedHandler;
             // A theme switch flips the untinted page text between the variants' colours.
@@ -639,6 +661,7 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         TintButtonBorder = new SolidColorBrush(c.Border);
         TintIconBrush = new SolidColorBrush(c.Icon);
         TintHeartBrush = new SolidColorBrush(c.Heart);
+        TintLinkBrush = new SolidColorBrush(c.Link);
     }
 
     private void BuildRelatedSections()
@@ -750,7 +773,7 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         {
             var all = g.ToList();
             var visible = new ObservableCollection<Track>(all.Take(TrackRealizeChunk));
-            DiscGroups.Add(new DiscGroup(g.Key, $"Disc {g.Key}", visible));
+            DiscGroups.Add(new DiscGroup(g.Key, Loc.T("AlbumDetail.Disc", g.Key), visible));
             if (all.Count > visible.Count)
                 pending.Add((visible, all.GetRange(visible.Count, all.Count - visible.Count)));
         }
@@ -799,7 +822,7 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         var tracks = PlaybackList(Tracks);
         if (tracks.Count == 0) return;
         DebugLogger.Info(DebugLogger.Category.Queue, "Album.Play", $"tracks={tracks.Count}, startIdx=0");
-        _player.ReplaceQueueAndPlay(tracks, 0);
+        _player.WithSource(PlaySource.ForAlbum(Album)).PlayAll(tracks);
     }
 
     [RelayCommand]
@@ -809,7 +832,7 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         if (tracks.Count == 0) return;
         // A song you have starts (no wait); the ones you don't have follow in the shuffled order.
         var owned = tracks.Where(t => !t.IsPendingStream).ToList();
-        _player.PlayShuffled(tracks, first: owned.Count > 0 && owned.Count < tracks.Count ? owned[Random.Shared.Next(owned.Count)] : null);
+        _player.WithSource(PlaySource.ForAlbum(Album)).PlayShuffled(tracks, first: owned.Count > 0 && owned.Count < tracks.Count ? owned[Random.Shared.Next(owned.Count)] : null);
     }
 
     [RelayCommand]
@@ -819,8 +842,35 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         var idx = tracks.FindIndex(t => t.Id == track.Id);
         if (idx < 0) idx = 0;
         DebugLogger.Info(DebugLogger.Category.Queue, "Album.PlayFrom", $"tracks={tracks.Count}, startIdx={idx}, track={track.Title}");
-        _player.ReplaceQueueAndPlay(tracks, idx);
+        _player.WithSource(PlaySource.ForAlbum(Album)).ReplaceQueueAndPlay(tracks, idx);
     }
+
+    /// <summary>GitHub #264: Play Disc N on a multi-disc album's disc header — that disc's
+    /// songs only, in album order, still "Playing from" this album.</summary>
+    [RelayCommand]
+    private void PlayDisc(DiscGroup? disc)
+    {
+        var tracks = DiscTracks(disc);
+        if (tracks.Count == 0) return;
+        DebugLogger.Info(DebugLogger.Category.Queue, "Album.PlayDisc", $"disc={disc!.DiscNumber}, tracks={tracks.Count}");
+        _player.WithSource(PlaySource.ForAlbum(Album)).PlayAll(tracks);
+    }
+
+    /// <summary>GitHub #264: Shuffle Disc N — the album Shuffle button's path with that disc's songs.</summary>
+    [RelayCommand]
+    private void ShuffleDisc(DiscGroup? disc)
+    {
+        var tracks = DiscTracks(disc);
+        if (tracks.Count == 0) return;
+        _player.WithSource(PlaySource.ForAlbum(Album)).PlayShuffled(tracks);
+    }
+
+    // From Tracks, not the group's list: a large disc's rows are still streaming in.
+    // Disc 0 (untagged) counts as disc 1, as in BuildDiscGroups.
+    private List<Track> DiscTracks(DiscGroup? disc) =>
+        disc == null
+            ? new List<Track>()
+            : InAlbumOrder(Tracks.Where(t => (t.DiscNumber <= 0 ? 1 : t.DiscNumber) == disc.DiscNumber));
 
     /// <summary>Navigates to a related album shown in Other Versions / More By Artist.</summary>
     [RelayCommand]
@@ -1089,6 +1139,14 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         await MetadataHelper.OpenAudioConverterDialog(Album.Tracks.ToList());
     }
 
+    /// <summary>GitHub #267: this album → Get Genres from Discogs.</summary>
+    [RelayCommand]
+    private async Task DiscogsGenresAlbum()
+    {
+        if (Album.Tracks.Count == 0) return;
+        await MetadataHelper.OpenDiscogsGenresDialog(Album.Tracks.ToList());
+    }
+
     [RelayCommand]
     private async Task ScanAlbumReplayGain()
     {
@@ -1116,6 +1174,24 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
         _library.NotifyFavoritesChanged(tracks);
         // Refresh hearts visibility
         OnPropertyChanged(nameof(IsAlbumFavorited));
+    }
+
+    /// <summary>The row heart (Settings › Album page › Heart on every song; Discord 11-24,
+    /// sina): this song only, never the Ctrl-selection. Synchronous like the playlist row
+    /// heart: an async command would disable every row's heart while the save runs.</summary>
+    [RelayCommand]
+    private void ToggleFavoriteSingle(Track track)
+    {
+        if (track == null) return;
+        track.IsFavorite = !track.IsFavorite;
+        OnPropertyChanged(nameof(IsAlbumFavorited));
+        _ = PersistFavoriteChangeAsync(track);
+    }
+
+    private async Task PersistFavoriteChangeAsync(Track track)
+    {
+        await _library.SaveTrackUserStateAsync(new[] { track });
+        _library.NotifyFavoritesChanged(new[] { track });
     }
 
     [RelayCommand]
@@ -1234,7 +1310,7 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
     private void PlayRelatedAlbum(Album? album)
     {
         if (album == null || album.Tracks.Count == 0) return;
-        _player.ReplaceQueueAndPlay(InAlbumOrder(album.EditionTracks), 0);
+        _player.WithSource(PlaySource.ForAlbum(album)).PlayAll(InAlbumOrder(album.EditionTracks));
     }
 
     /// <summary>Related tile hover button: Pause/resume when this album is the loaded one,
@@ -1251,7 +1327,7 @@ public partial class AlbumDetailViewModel : ViewModelBase, IDisposable
     private void ShuffleRelatedAlbum(Album? album)
     {
         if (album == null || album.Tracks.Count == 0) return;
-        _player.PlayShuffled(InAlbumOrder(album.EditionTracks));
+        _player.WithSource(PlaySource.ForAlbum(album)).PlayShuffled(InAlbumOrder(album.EditionTracks));
     }
 
     [RelayCommand]
@@ -1384,4 +1460,9 @@ public record ArtistTokenItem(string Name, bool IsLast, string Separator = ", ")
 
 /// <summary>A group of tracks belonging to a single disc within an album.
 /// Observable so large albums can stream rows in after first paint.</summary>
-public record DiscGroup(int DiscNumber, string Header, ObservableCollection<Track> Tracks);
+public record DiscGroup(int DiscNumber, string Header, ObservableCollection<Track> Tracks)
+{
+    /// <summary>GitHub #264: the disc header's menu rows ("Play Disc 2", "Shuffle Disc 2").</summary>
+    public string PlayLabel => Loc.T("AlbumDetail.PlayDisc", DiscNumber);
+    public string ShuffleLabel => Loc.T("AlbumDetail.ShuffleDisc", DiscNumber);
+}

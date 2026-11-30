@@ -24,11 +24,7 @@ public partial class TopBarViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(PageTitleDisplay))]
     [NotifyPropertyChangedFor(nameof(CurrentTabTitle))]
     [NotifyPropertyChangedFor(nameof(IsSearchActionAvailable))]
-    [NotifyPropertyChangedFor(nameof(IsBetaPage))]
     private string _currentTabName = "Library";
-
-    /// <summary>Sections still in beta carry a "Beta" pill next to the header title (Lyrics Studio, 09-23).</summary>
-    public bool IsBetaPage => CurrentTabName == "Lyrics Studio";
 
     /// <summary>Localized display name of the current section.</summary>
     public string CurrentTabTitle => Loc.T(TabTitleKey(CurrentTabName));
@@ -589,6 +585,8 @@ public partial class TopBarViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CoverFlowToggleVisible))]
     [NotifyPropertyChangedFor(nameof(AlbumsViewToggleVisible))]
     private bool _albumCarouselAvailable = true;
+    /// <summary>Settings › Show Star Ratings (mirrored by the main window; Discord 11-24, Halil): hides Sort ▸ Rating.</summary>
+    [ObservableProperty] private bool _showStarRatings = true;
     /// <summary>Case style name ("Cover" / "JewelCase" / "Vinyl" / "Cassette") for the checkmarks.</summary>
     [ObservableProperty] private string _albumCarouselStyle = "Cover";
 
@@ -629,7 +627,7 @@ public partial class TopBarViewModel : ViewModelBase
     // ── Corner icon "not at default" dots ──
     //
     // The top-right corner shows filter / sort as round icon buttons (no label, no
-    // value at rest); a small accent dot on the icon says the control is away from its
+    // value at rest); the icon in the accent colour says the control is away from its
     // default, so a filtered or re-sorted grid never looks like the plain one. The
     // labels compared here are the raw keys the grid view-models report, not localized
     // text (LibraryAlbumsViewModel.ReleaseTypeFilterLabel etc. are English constants).
@@ -641,7 +639,7 @@ public partial class TopBarViewModel : ViewModelBase
     public bool IsSongsFilterActive => PageShowOnlyFavorites || (HasSongsFilters && SongsQualityFilter != "All");
     /// <summary>
     /// Songs default order is "Date Added", newest first (LibrarySongsViewModel); empty = not
-    /// reported yet. Oldest first counts as changed too, so the dot always means "Reset to
+    /// reported yet. Oldest first counts as changed too, so the accent icon always means "Reset to
     /// Date Added" in the Sort menu has something to do (GitHub #156).
     /// </summary>
     public bool IsSongsSortActive => PageSortColumn switch

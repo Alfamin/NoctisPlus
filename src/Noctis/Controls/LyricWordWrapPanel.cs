@@ -32,7 +32,7 @@ public sealed class LyricWordWrapPanel : WrapPanel
             var right = ItemsAlignment == WrapPanelItemsAlignment.Center ? (finalSize.Width + width) / 2 : finalSize.Width;
             for (var i = 0; i < cells.Length;)
             {
-                if (Direction(cells[i]) != TextDirection.LeftToRight)
+                if (Direction(cells[i]) != Noctis.Features.LyricMotion.TextDirection.LeftToRight)
                 {
                     var box = cells[i].Bounds;
                     right -= box.Width;
@@ -41,7 +41,7 @@ public sealed class LyricWordWrapPanel : WrapPanel
                     continue;
                 }
                 var end = i + 1;
-                while (end < cells.Length && Direction(cells[end]) is TextDirection.LeftToRight or TextDirection.Neutral) end++;
+                while (end < cells.Length && Direction(cells[end]) is Noctis.Features.LyricMotion.TextDirection.LeftToRight or Noctis.Features.LyricMotion.TextDirection.Neutral) end++;
                 var runWidth = 0.0;
                 for (var k = i; k < end; k++) runWidth += cells[k].Bounds.Width;
                 var x = right - runWidth;
@@ -58,5 +58,5 @@ public sealed class LyricWordWrapPanel : WrapPanel
         return result;
     }
 
-    private static TextDirection Direction(Control cell) => Script.Of((cell.DataContext as WordTiming)?.Text);
+    private static Noctis.Features.LyricMotion.TextDirection Direction(Control cell) => Script.Of((cell.DataContext as WordTiming)?.Text);
 }

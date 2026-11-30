@@ -1,6 +1,662 @@
 {
   "releases": [
     {
+      "tag": "v1.7.3",
+      "version": "1.7.3",
+      "name": "v1.7.3",
+      "label": "1.7.3",
+      "publishedAt": "2026-11-27T10:56:42Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/v1.7.3",
+      "prerelease": false,
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            "Added sidebar resizing by dragging its edge.",
+            "Added Ctrl+B to toggle sidebar size.",
+            "Added shuffle and play by disc on multi-disc albums. (#264)",
+            "Added Genius as a source for plain lyrics. (#265)",
+            "Added Get Genres from Discogs with a review step before saving. (#267)",
+            "Added support for several music servers at once. (#268)",
+            "Added Ampache as a server type. (#268)",
+            "Added server albums to Album Roulette and Album of the Day. (#268)",
+            "Added YouTube music videos with streaming or download.",
+            "Added automatic music video finding, with a Wrong video option.",
+            "Added browser sign-in for YouTube bot checks.",
+            "Added a lossless check with a verdict in the spectrogram window.",
+            "Added Apple Music artist videos behind artist pages.",
+            "Added an in-app What's New dialog.",
+            "Added artist artwork search in Choose Artwork.",
+            "Added playlist cover sync between computers.",
+            "Added the explicit tag next to the track title in the spectrogram.",
+            "Added closing the album and playlist description boxes by clicking outside.",
+            "Added artist name links in the album carousel.",
+            "Added a format details pop-up on the quality badge in the album carousel."
+          ]
+        },
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved Lyrics Studio so it opens in seconds instead of close to a minute.",
+            "Improved Lyrics Studio save speed.",
+            "Improved Edit Info date formats to follow the app language.",
+            "Improved seeking with streamed video.",
+            "Improved the server section so it fills in as each server answers. (#268)",
+            "Improved server failure messages with a Retry button. (#268)",
+            "Improved Album Roulette play counts from Navidrome and Jellyfin. (#268)",
+            "Improved yt-dlp error messages.",
+            "Improved translations for all new text.",
+            "Improved the album hover glow so white titles stay readable.",
+            "Improved selected albums so they stay inside their outline.",
+            "Improved sidebar motion for hover, hide and pin.",
+            "Improved the Lyrics Studio layout.",
+            "Improved Settings layout and descriptions in all 11 languages.",
+            "Improved the artist page tabs with pill buttons.",
+            "Improved the icons on X and arrow buttons.",
+            "Improved Vinyl, Cassette and CD Jewel Case artwork.",
+            "Improved star color so stars are gold everywhere.",
+            "Improved Clear Artwork Cache text in all 11 languages."
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed Other Versions not recognizing \"Ver.\" titles and style names like \"-Japanese Ver.\" (#263)",
+            "Fixed Edit Info not saving several fields on some file types.",
+            "Fixed Edit Info losing changes made in a second edit.",
+            "Fixed custom tags disappearing after reopening Edit Info.",
+            "Fixed Edit Info overwriting plays, ratings or lyrics added while the dialog was open.",
+            "Fixed typos in Edit Info number boxes clearing the year or track number.",
+            "Fixed stray spaces in Title, Artist, Album and Composer fields.",
+            "Fixed search on album pages ignoring what you typed.",
+            "Fixed search on Statistics, Queue and Audio CD pages.",
+            "Fixed the album footer showing 0 min for short albums.",
+            "Fixed Edit Info labels staying in English in every language.",
+            "Fixed hidden video layers on the lyrics page still running.",
+            "Fixed the Albums page losing its selection after visiting several other pages.",
+            "Fixed Album Roulette counting every server album as never played. (#268)",
+            "Fixed plays of server songs not counting in Album Roulette. (#268)",
+            "Fixed one play being counted for two albums with the same artist and title.",
+            "Fixed YouTube streams not recovering after a break.",
+            "Fixed a slow YouTube start being treated as stalled.",
+            "Fixed YouTube bot checks being retried on every song.",
+            "Fixed the hover effect on edge albums only working once.",
+            "Fixed top row album covers growing over their titles.",
+            "Fixed no audio in the dev app.",
+            "Fixed synced ratings reverting to an older value.",
+            "Fixed auto-update ignoring the Update automatically switch.",
+            "Fixed Lyrics Studio freezing on save.",
+            "Fixed Lyrics Studio scroll stutter.",
+            "Fixed Lyrics Studio stability issues with failed tag writes and stopping syncs.",
+            "Fixed the Plugins page listing three plugins twice.",
+            "Fixed a grey band behind album rows after right-click.",
+            "Fixed album covers blinking on click.",
+            "Fixed Get Genres option rows only responding on the circle.",
+            "Fixed the Noctis Wrap share card flickering when switching periods.",
+            "Fixed the Liquid Glass switch flickering.",
+            "Fixed Account and Devices flashing the create account form.",
+            "Fixed Discord showing the card while paused.",
+            "Fixed Discord missing the current song when opened after Noctis.",
+            "Fixed the color picker hash sign being cut off.",
+            "Fixed paused artist videos still running in the background.",
+            "Fixed the artist page portrait flashing before a cached video starts.",
+            "Fixed a hard cut across the artist page with Liquid Glass on.",
+            "Fixed the artist hero stopping at the scroll bar.",
+            "Fixed the close X not being centered at 125 percent scale.",
+            "Fixed artist favorite badges not updating without a restart.",
+            "Fixed Clear Artwork Cache leaving covers in memory.",
+            "Fixed empty similar artist circles after a cache clear.",
+            "Fixed Reset Settings not clearing per-song music video choices.",
+            "Fixed small cover copies failing to save after a reset.",
+            "Fixed files held open making resets give up.",
+            "Fixed long A-B Loop names pushing buttons off screen.",
+            "Fixed Chords layout at the smallest window size.",
+            "Fixed the Album Roulette reel covering the filter chips.",
+            "Fixed True Shuffle failing after a damaged save file.",
+            "Fixed Add from YouTube layout and duplicate downloads.",
+            "Fixed an error in Album Town on older Noctis versions.",
+            "Fixed What's New stuttering when it opens."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-youtubeimport-v1.0.3",
+      "version": "plugin-youtubeimport-v1.0.3",
+      "name": "Add from YouTube plugin 1.0.3",
+      "label": "Add from YouTube",
+      "publishedAt": "2026-11-27T10:53:44Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-youtubeimport-v1.0.3",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved a video you downloaded before: it now says it is in the library, with a Show button, instead of downloading again."
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed the same video downloading twice at once.",
+            "Fixed a stopped import leaving its half-made file behind.",
+            "Fixed the smallest window size cutting off the view.",
+            "Fixed long recent titles not trimming.",
+            "Fixed placeholder text not showing in the light theme."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-trueshuffle-v1.0.1",
+      "version": "plugin-trueshuffle-v1.0.1",
+      "name": "True Shuffle plugin 1.0.1",
+      "label": "True Shuffle",
+      "publishedAt": "2026-11-27T10:53:40Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-trueshuffle-v1.0.1",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed Shuffle and Forget heard songs failing after a damaged save file.",
+            "Fixed the view scrolling sideways."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-chords-v1.0.1",
+      "version": "plugin-chords-v1.0.1",
+      "name": "Chords plugin 1.0.1",
+      "label": "Chords",
+      "publishedAt": "2026-11-27T10:53:36Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-chords-v1.0.1",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed the layout at the smallest window size.",
+            "Fixed the missing gap between the chord lane and Analyze again."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-albumtown-v1.0.3",
+      "version": "plugin-albumtown-v1.0.3",
+      "name": "Album Town plugin 1.0.3",
+      "label": "Album Town",
+      "publishedAt": "2026-11-27T10:53:32Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-albumtown-v1.0.3",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed an error on older Noctis versions that have no lyric lines for plugins."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-albumroulette-v1.0.4",
+      "version": "plugin-albumroulette-v1.0.4",
+      "name": "Album Roulette plugin 1.0.4",
+      "label": "Album Roulette",
+      "publishedAt": "2026-11-27T10:53:27Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-albumroulette-v1.0.4",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            "Added albums from your music servers to the reel and Album of the Day (needs Noctis 1.7.3). (#268)"
+          ]
+        },
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved play counts for server albums, using the counts from Navidrome and Jellyfin. (#268)"
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed the reel covering the filter chips at the smallest window size.",
+            "Fixed album mode and Album of the Day picking albums whose songs are all not liked, skipped or snoozed."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-abloop-v1.0.1",
+      "version": "plugin-abloop-v1.0.1",
+      "name": "A-B Loop plugin 1.0.1",
+      "label": "A-B Loop",
+      "publishedAt": "2026-11-27T10:53:23Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-abloop-v1.0.1",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed long saved loop names pushing Loop it and delete out of the window.",
+            "Fixed playback staying stopped when the plugin was switched off in the pause before a repeat."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "v1.7.2",
+      "version": "1.7.2",
+      "name": "v1.7.2",
+      "label": "1.7.2",
+      "publishedAt": "2026-11-25T05:00:50Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/v1.7.2",
+      "prerelease": false,
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            "Added a song count on album cards. (#258)",
+            "Added Masonry to the Genre page, artist pages and Home. (#259)",
+            "Added genre tag separators on desktop and phone. (#260)",
+            "Added Keep Shuffle On.",
+            "Added adding to several playlists at once from Add to Playlist.",
+            "Added playlist folders with New Folder and Move to Folder.",
+            "Added a full size view and change option for playlist covers.",
+            "Added a choice of how long songs stay marked as new.",
+            "Added a time toggle, an optional volume slider and a width reset to the Player Island.",
+            "Added a setting to return to the current lyrics line automatically.",
+            "Added clickable genres, artists and songs on several pages.",
+            "Added a Full Artwork option to the mini player.",
+            "Added the carousel to the Singles and Live Albums tabs on artist pages.",
+            "Added Skip Silence, which starts songs at their first sound and ends them after their last.",
+            "Added a heart on every song row on album pages.",
+            "Added a Show Star Ratings setting.",
+            "Added New Playlist and Folder Position settings and Remove Empty Folders.",
+            "Added Playing from in the queue, opened from the Player Island title.",
+            "Added a Lyrics Files choice in Lyrics Studio: ELRC and LRC, ELRC only or LRC only."
+          ]
+        },
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved metadata saving so the window closes right away.",
+            "Improved the seek bar click and drag area.",
+            "Improved the Player Island title so it opens the album and highlights the song.",
+            "Improved Album Hover Zoom so it also works on Favorites.",
+            "Improved the New badge and Genre Separators descriptions.",
+            "Improved the sidebar hover slide and glass background.",
+            "Improved the Shuffle button so it matches on every page.",
+            "Improved the playlist cover hover effect.",
+            "Improved the ticks in Add to Playlist with smooth animation."
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed album cards not opening their album in Masonry view. (#262)",
+            "Fixed the version notice being cut off. (#261)",
+            "Fixed genres like Rock, Pop and Indie showing as one combined genre. (#260)",
+            "Fixed song and album tiles on Favorites not dragging.",
+            "Fixed a selection clearing before a drag could start.",
+            "Fixed dragging several songs onto a playlist adding only one.",
+            "Fixed dragging a song to the top of a scrolled playlist leaving an invisible row.",
+            "Fixed Cancel in the metadata editor still applying changes.",
+            "Fixed lyrics jumping to the top after Tab or Alt+Tab.",
+            "Fixed the hidden sidebar needing two hovers to fully open.",
+            "Fixed the expanded sidebar pushing the page off the right edge.",
+            "Fixed the album page tint turning the artist name white.",
+            "Fixed the volume label overflowing its box.",
+            "Fixed the Player Island width reset forgetting the extra buttons.",
+            "Fixed Masonry freezing when switched on in large libraries. (#259)",
+            "Fixed box selection picking the wrong albums on the Genre page. (#259)",
+            "Fixed empty genre and artist pages saying to add music folders. (#260)",
+            "Fixed missing Mac wording in some languages.",
+            "Fixed Chinese missing the save messages.",
+            "Fixed phone debug builds crashing after about 10 seconds.",
+            "Fixed saved genre separators not being used at startup on phone.",
+            "Fixed the None line on the Genre Separators screen being squeezed.",
+            "Fixed the Follow pill sitting below the bottom edge on the lyrics page.",
+            "Fixed the heart on album song rows being hard to see on light colours.",
+            "Fixed sidebar and playlist counts ignoring the app language.",
+            "Fixed the sidebar highlighting Home or Songs after going Back to an artist page.",
+            "Fixed songs from a removed music folder staying in the library.",
+            "Fixed the remove folder dialog showing too high a song count.",
+            "Fixed a maximized window reopening on the main monitor instead of the one it was closed on.",
+            "Fixed Reset Settings keeping the albums set to never fetch animated artwork.",
+            "Fixed Clear Artwork Cache leaving cover thumbnails behind.",
+            "Fixed the release date in Advanced Details not saving.",
+            "Fixed .alac and .aifc songs not showing in the library.",
+            "Fixed AIFF files keeping a wrong size in their header after a tag edit."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "v1.7.1",
+      "version": "1.7.1",
+      "name": "v1.7.1",
+      "label": "1.7.1",
+      "publishedAt": "2026-11-21T20:58:22Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/v1.7.1",
+      "prerelease": false,
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            "Added a Version field to song details.",
+            "Added searching by a song's version.",
+            "Added a Blurred Cover background for phone Now Playing, with Blur and Dim sliders.",
+            "Added a Noctis diagnostic switch that records real frames per second.",
+            "Added dragging several queue songs as one block. (#246)",
+            "Added syncing plays, ratings and favourites with another computer in Settings, Account & Devices, Other computers.",
+            "Added a starting window while the audio engine gets ready on first start.",
+            "Added a phone Remote page to control what plays on the computer.",
+            "Added choosing and ordering the phone tab bar tabs, a Most Played section on phone Home, and an All Music, On This Phone or From Computer choice in the phone Library."
+          ]
+        },
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved the next song in the queue being read ahead for instant seeking.",
+            "Improved sample-rate conversion by moving it into the audio engine.",
+            "Improved Animate long artist names setting label.",
+            "Improved the Folders card layout and the Playlist page card.",
+            "Improved screen reader names for accent swatches, shortcut buttons and remove buttons.",
+            "Improved the crossfade length label to read \"6 s\".",
+            "Improved translations across Arabic, Spanish, French, Japanese, Korean, Turkish and both Chinese languages.",
+            "Improved the island width slider range.",
+            "Improved Music Server status messages being translated.",
+            "Improved removing a music folder asking for confirmation first.",
+            "Improved the mini player and visualizer settings explaining why they are greyed out.",
+            "Improved the player island outline to match the sidebar with Liquid Glass on. (#253)"
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed the gapless gap between album tracks when Song Transitions is on. (#254)",
+            "Fixed the gapless engine staying off after Exclusive Mode is switched off.",
+            "Fixed gaps between AAC (.m4a) and Opus tracks.",
+            "Fixed Song Transitions cutting track endings early while Exclusive Mode is on.",
+            "Fixed silence when Exclusive Mode has no usable output.",
+            "Fixed a cleanup step that could kill the next staged track after an output switch.",
+            "Fixed black-and-white covers keeping the old accent colour. (#255)",
+            "Fixed the spectrum showing made-up colours for black-and-white covers.",
+            "Fixed play counts, ratings and favourites being lost when a folder or file returns in the same session.",
+            "Fixed the Toggle Mini Player key staying dead when Mini Player is off.",
+            "Fixed the Mini Player artwork-click choice being lost when Mini Player is turned back on.",
+            "Fixed the Toggle crossfade command in the command palette.",
+            "Fixed Clear Cache and Reset not showing their result.",
+            "Fixed a stale sync error on the Other computers card after a good sync.",
+            "Fixed Last.fm Connect not explaining failures.",
+            "Fixed Last.fm Log Out leaving scrobbling on.",
+            "Fixed the dead API key showing in Change Password.",
+            "Fixed Settings search missing rows on pages you have not opened.",
+            "Fixed the tag editor Mixed placeholder not being translated.",
+            "Fixed some texts staying in the old language until restart.",
+            "Fixed songs removed from the played part of the queue coming back when Repeat All wraps. (#256)",
+            "Fixed a cleared song reappearing after new music is added. (#256)",
+            "Fixed the first song in the queue not being removable for good.",
+            "Fixed the phone queue having the same Repeat All problem.",
+            "Fixed the phone lock screen and notification Next button going missing with Repeat on.",
+            "Fixed clicking the timeline pausing sound on hard-disk libraries.",
+            "Fixed the last moments of tracks being cut at seams.",
+            "Fixed Vorbis files losing a little time at each seam.",
+            "Fixed a gap after a pause before the first seam.",
+            "Fixed DSD tracks losing their last moments when started cold.",
+            "Fixed tracks at different sample rates shifting at the seam.",
+            "Fixed very short tracks leaving silence before the next track.",
+            "Fixed HE-AAC tracks not ending on the exact sample.",
+            "Fixed audio output shutting down and restarting when headphones connect during playback.",
+            "Fixed count texts reading wrong in Arabic, Russian, Spanish and French.",
+            "Fixed \"1 of 1 song\" reading as plural.",
+            "Fixed Other computers saying the wrong thing before the first sync.",
+            "Fixed a long Other computers status running under the Sync now button.",
+            "Fixed a hard line under the phone Lyrics header with Blurred Cover on.",
+            "Fixed the vertical seam on the lyrics page video background.",
+            "Fixed the animated cover frame rotation to match the video background.",
+            "Fixed masonry albums laying out every title again on each scroll step. (#241)",
+            "Fixed Home album rows not keeping five covers per row with wide spacing. (#242)",
+            "Fixed music playing on while Noctis closes. (#243)",
+            "Fixed the Albums carousel not reaching both window edges. (#244)",
+            "Fixed settings saved by a newer Noctis being lost. (#245)",
+            "Fixed a long extra field pushing the first field out of queue rows. (#247)",
+            "Fixed the interface staying shrunk in a corner after leaving full screen on macOS. (#248)",
+            "Fixed the full spectrum tilting below 1 kHz. (#249)",
+            "Fixed Album Hover Zoom moving the albums next to the hovered one. (#250)",
+            "Fixed the mini player reopening a fixed design at the wrong size. (#251)",
+            "Fixed Settings not opening when clicked while the library was still loading. (#252)",
+            "Fixed a deleted duplicate's playlist places not going to the kept copy.",
+            "Fixed Tint Whole Window not reaching under the sidebar on the lyrics page.",
+            "Fixed the Albums grid leaving its partly visible row empty after switching from Carousel.",
+            "Fixed Add from YouTube not finding Homebrew tools on macOS when Noctis is opened from Finder.",
+            "Fixed Windows wording (tray, Recycle Bin, Ctrl) showing in Settings and hints on macOS.",
+            "Fixed phone playlist counts and the phone lyrics pausing briefly while lines change."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-youtubeimport-v1.0.2",
+      "version": "plugin-youtubeimport-v1.0.2",
+      "name": "Add from YouTube plugin 1.0.2",
+      "label": "Add from YouTube",
+      "publishedAt": "2026-11-21T20:44:36Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-youtubeimport-v1.0.2",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed yt-dlp, ffmpeg and node from Homebrew not being found on macOS when Noctis is opened from Finder."
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-lyricmotion-v1.1.0",
+      "version": "plugin-lyricmotion-v1.1.0",
+      "name": "Lyric Motion plugin 1.1.0",
+      "label": "Lyric Motion",
+      "publishedAt": "2026-11-15T18:25:23Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-lyricmotion-v1.1.0",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved letters rising one after another as the highlight reaches them, then holding until the line ends.",
+            "Improved timing so the last letters of a word finish on their note.",
+            "Improved long notes growing and glowing like the native version."
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed sung words settling or shaking mid-line."
+          ]
+        },
+        {
+          "title": "Thanks",
+          "items": [
+            "@Alfamin for this version. (#168)"
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "plugin-albumroulette-v1.0.2",
+      "version": "plugin-albumroulette-v1.0.2",
+      "name": "Album Roulette plugin 1.0.2",
+      "label": "Album Roulette",
+      "publishedAt": "2026-11-15T18:25:21Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/plugin-albumroulette-v1.0.2",
+      "prerelease": true,
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            "Added Language chip for Song Roulette, which works offline. (#202)"
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
+      "tag": "v1.7.0",
+      "version": "1.7.0",
+      "name": "v1.7.0",
+      "label": "1.7.0",
+      "publishedAt": "2026-11-15T18:25:04Z",
+      "url": "https://github.com/heartached/Noctis/releases/tag/v1.7.0",
+      "prerelease": false,
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            "Added Stop button for the player island.",
+            "Added Only in Exclusive Mode option for the Stop button.",
+            "Added 60, 70, 75 and 80 percent Interface Size options.",
+            "Added support for lyrics of unlimited length with a moving window.",
+            "Added Noctis watermark option for Share Lyrics.",
+            "Added remembered Follow playback setting for Share Lyrics.",
+            "Added Word Light sample lyrics renderer plugin.",
+            "Added Move to Album for songs. (#239)",
+            "Added Tint window with accent colour option. (#240)",
+            "Added disc scratching on the lyrics page and Sleeve mini player.",
+            "Added Lyrics Studio speed control from 0.5× to 1.5×. (#238)",
+            "Added blocked nudge hint in Lyrics Studio. (#237)",
+            "Added song and album counts under artist names. (#233)",
+            "Added Hide Small Artists option. (#233)",
+            "Added Hide sidebar until hover option.",
+            "Added reflections on every carousel style. (#233)",
+            "Added glow on the selected album. (#233)",
+            "Added per-album carousel style. (#233)",
+            "Added Settings pages fade and glide when switching.",
+            "Added background preparation of Settings pages.",
+            "Added release of unused covers after 60 seconds out of view.",
+            "Added Full spectrum option. (#205)",
+            "Added Wider Spacing Between Albums option. (#210)",
+            "Added option to hide the player island in full screen lyrics. (#211)",
+            "Added Add Lyrics and Edit Lyrics on the lyrics page. (#212)",
+            "Added Masonry layout for Albums. (#213)",
+            "Added remembered options in Find Lyrics. (#217)",
+            "Added hover zoom with glow for albums. (#218)",
+            "Added background lyrics search over the whole library and lrcmux as an optional source. (#219)",
+            "Added Genres page and genre links on album and artist pages. (#220)",
+            "Added Last.fm as a source for Statistics. (#222)",
+            "Added Shift+click ranges and rubber band selection. (#226)",
+            "Added exact search with quotes. (#227)",
+            "Added sorting Artists by plays with a Plays column. (#231)",
+            "Added searching as another artist name in Find Lyrics. (#232)",
+            "Added frosted glass on pop-up dialogs with Liquid Glass. (#234)",
+            "Added Chapters button for audiobooks on the player island."
+          ]
+        },
+        {
+          "title": "Improvements",
+          "items": [
+            "Improved Albums grid spacing and row heights back to the default.",
+            "Improved Genres page visibility setting persistence.",
+            "Improved submenu open and close motion.",
+            "Improved submenu scrolling.",
+            "Improved Lyrics Studio button row layout.",
+            "Improved Link Tracks From layout and sorting.",
+            "Improved Settings animations across about 45 more reveals.",
+            "Improved shorter descriptions for six settings.",
+            "Improved scrolling on Songs, Albums, Artists, Favorites, Playlists, Folders, Inbox and Queue.",
+            "Improved page switching between visited sections.",
+            "Improved Settings scrolling and blurred background performance.",
+            "Improved Liquid Glass rendering behind Settings.",
+            "Improved Songs column loading.",
+            "Improved Windows media flyout cover loading.",
+            "Improved Reset Settings confirmation text.",
+            "Improved defaults for new installs on dropped files and play counting.",
+            "Improved code cleanup with unused code and icons removed.",
+            "Improved Find Lyrics text about the format and saving place. (#203)"
+          ]
+        },
+        {
+          "title": "Bug Fixes",
+          "items": [
+            "Fixed Organize Files leaving old folders behind after Organize and Undo. (#235)",
+            "Fixed Organize Files sending cover.jpg to the Recycle Bin on Undo. (#235)",
+            "Fixed Organize Files relisting renamed copies on every run.",
+            "Fixed Organize Files leaving .elrc and .lyricsfile files behind.",
+            "Fixed Find Duplicates confirmation opening behind its window. (#235)",
+            "Fixed Find Duplicates leaving empty folders after deleting a copy.",
+            "Fixed sleep timer not releasing the audio device in Exclusive Mode.",
+            "Fixed Search box not following Interface Size changes while open.",
+            "Fixed Share Lyrics not scrolling to picked lines when it opens.",
+            "Fixed long TTML and MP3 synced lyrics being cut to 3,000 lines.",
+            "Fixed lyrics renderer plugins drawing outside their line.",
+            "Fixed lyrics renderer plugins crashing the lyrics page.",
+            "Fixed lyrics renderer plugins blocking the app.",
+            "Fixed removed or disabled lyrics renderer plugins still being called.",
+            "Fixed lyrics renderer names being able to pass as the built-in option.",
+            "Fixed Lyrics Studio lag on every tap. (#237)",
+            "Fixed lyrics files containing only instrumental tags showing lyrics. (#236)",
+            "Fixed gray band beside the sidebar with Liquid Glass on.",
+            "Fixed Move to Album crashing on FLAC and Ogg files. (#239)",
+            "Fixed Remove from Library staying greyed out after a removal.",
+            "Fixed Settings toggles closing instantly instead of animating.",
+            "Fixed round check buttons clipped on hover.",
+            "Fixed Link Tracks From list creeping while scrolling.",
+            "Fixed lyrics word sweep stuttering at 0.5× and 1.5× speed. (#238)",
+            "Fixed Move to Album dialog sideways scrollbar and song count wording. (#239)",
+            "Fixed Reset Settings leaving per-album carousel styles behind.",
+            "Fixed Reset Settings leaving the don't scrobble list behind.",
+            "Fixed Reset Settings leaving hidden folders and album links behind.",
+            "Fixed Reset Settings leaving the lyrics background colour until restart.",
+            "Fixed Reset Settings leaving community plugins running until restart.",
+            "Fixed Reset Settings resetting plugin settings only on disk.",
+            "Fixed official plugins losing verified status after a reset.",
+            "Fixed paired phones seeing a new computer after a reset.",
+            "Fixed background analysis continuing on the old library after a reset.",
+            "Fixed Back not following the player, library or favorites.",
+            "Fixed memory growing through discarded pages, menus and rows.",
+            "Fixed closed mini player windows staying alive for several seconds.",
+            "Fixed player showing a freed cover after a long stall.",
+            "Fixed simultaneous saves undoing one of the changes.",
+            "Fixed now-playing bars animating on pages not on screen.",
+            "Fixed Reset confirmation and some Settings status lines being English only.",
+            "Fixed Group into One Album not writing earlier groupings into the files. (#201)",
+            "Fixed centred player sitting under the queue when a song has no lyrics. (#204)",
+            "Fixed spectrum missing bass detail on the Lyrics and Visualizer pages. (#205)",
+            "Fixed queue shortcuts and ReplayGain ignoring the selected queue rows. (#206, #207)",
+            "Fixed album menus showing both Find Lyrics and Search Lyrics. (#208)",
+            "Fixed a click between album covers opening an album instead of clearing the selection. (#209)",
+            "Fixed a hidden Find Lyrics run not coming back. (#214)",
+            "Fixed Find Lyrics judging synced and plain lyrics wrongly. (#215, #216)",
+            "Fixed Search Lyrics in the lyrics page menu not opening after an empty search. (#221)",
+            "Fixed artist and album pages jumping to the top after closing Fetch Lyrics or Metadata. (#223)",
+            "Fixed album covers showing wrong or broken artwork at times. (#224)",
+            "Fixed library flickering on startup. (#225)",
+            "Fixed Find Lyrics giving up on songs when the sources were busy. (#228)",
+            "Fixed animated artwork not found when only another storefront has it. (#229)",
+            "Fixed shared data folder mixing sign-ins and settings between computers. (#230)"
+          ]
+        }
+      ],
+      "summary": null
+    },
+    {
       "tag": "v1.6.9",
       "version": "1.6.9",
       "name": "v1.6.9",
@@ -4288,6 +4944,6 @@
       "summary": "Initial Release"
     }
   ],
-  "updatedAt": "2026-11-09T05:27:49.477Z",
+  "updatedAt": "2026-11-27T10:57:05.628Z",
   "degraded": false
 }

@@ -187,16 +187,58 @@
         <Style Selector="Button.row-more-dots:pressed">
             <Setter Property="RenderTransform" Value="scale(1)" />
         </Style>
+        <!-- GitHub #264: the disc header's shuffle glyph shows on hover / keyboard focus. -->
+        <Style Selector="StackPanel.disc-header Button.disc-shuffle">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="StackPanel.disc-header:pointerover Button.disc-shuffle, StackPanel.disc-header Button.disc-shuffle:focus-visible">
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <!-- Row heart (Heart on every song): no hover square, no zoom; hover brightens the
+             faint glyph, as on playlist rows. -->
+        <Style Selector="Button.row-heart">
+            <Setter Property="RenderTransform" Value="scale(1)" />
+        </Style>
+        <Style Selector="Button.row-heart:pointerover">
+            <Setter Property="RenderTransform" Value="scale(1)" />
+        </Style>
+        <Style Selector="Button.row-heart:pressed">
+            <Setter Property="RenderTransform" Value="scale(1)" />
+        </Style>
+        <Style Selector="Button.row-heart /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.row-heart:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.row-heart:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <!-- The empty row heart takes the page's text colour, as the header heart does: the
+             button's own white was near-invisible on a light tint or the Light theme. Styles,
+             not a local value, and the now-playing row's colour restated after it: a view
+             style outranks the app's Border.now-playing HeartIcon rule. -->
+        <Style Selector="controls|HeartIcon.faint-heart">
+            <Setter Property="OffBrush" Value="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).PageForegroundBrush}" />
+        </Style>
+        <Style Selector="Border.now-playing controls|HeartIcon.faint-heart">
+            <Setter Property="OffBrush" Value="{DynamicResource NowPlayingRowForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.row-heart:pointerover controls|HeartIcon.faint-heart">
+            <Setter Property="OffOpacity" Value="0.7" />
+        </Style>
 
-        <!-- Album artist credits: accent on the plain page. On a cover tint they take the
-             page text colour instead — with "Accent follows album art" the accent IS the
-             cover colour, so the name vanished into the tint (Discord NJZ 09-22). Style
-             setters, not local values: a local Foreground would beat both. -->
+        <!-- Album artist credits: accent on the plain page. On a cover tint the accent is
+             moved lighter or darker until it reads on the tint (4.5:1, TintLinkBrush) — with
+             "Accent follows album art" the accent IS the cover colour, so the plain accent
+             vanished into the tint (Discord NJZ 09-22), and the page text colour that replaced
+             it lost the link look (11-23 feedback). Style setters, not local values: a local
+             Foreground would beat both. -->
         <Style Selector="TextBlock.artist-credit-text">
             <Setter Property="Foreground" Value="{DynamicResource AccentTextExactBrush}" />
         </Style>
         <Style Selector="ItemsControl.on-tint TextBlock.artist-credit-text">
-            <Setter Property="Foreground" Value="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).PageForegroundBrush}" />
+            <Setter Property="Foreground" Value="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).TintLinkBrush}" />
         </Style>
         <!-- Track rows' artist line: its Button's theme resets the text to the theme colour
              (near-white on a light cover's page, GitHub #180) and hover / press swap the
@@ -580,7 +622,7 @@
                         </ToolTip.Tip>
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <Viewbox Width="16" Height="11" VerticalAlignment="Center" Margin="0,1,0,0" Opacity="0.5">
-                            <Path Data="M8.184,0.35C9.944,0.35 10.703,3.296 11.338,5.238C11.673,3.842 11.497,3.542 11.857,3.542C11.99,3.542 12.126,3.633 12.126,3.798C12.126,3.809 12.123,3.839 12.117,3.883L12.091,4.058C12.02,4.522 11.845,5.494 11.654,6.144C13.198,10.191 14.345,4.861 14.474,3.772C14.493,3.615 14.612,3.542 14.731,3.542C14.891,3.542 15.022,3.662 14.997,3.843C14.72,5.605 14.295,8.35 12.547,8.35C11.582,8.35 11.04,7.595 10.611,6.73C9.54,4.626 9.047,1.093 7.997,1.093C7.66,1.093 7.411,1.444 7.394,1.444C7.362,1.444 7.337,1.301 7.023,0.909C7.322,0.567 7.734,0.35 8.184,0.35ZM2.458,0.354C5.211,0.354 5.456,7.618 7.014,7.618C7.197,7.618 7.394,7.507 7.61,7.256C7.729,7.458 7.851,7.638 7.978,7.796C7.667,8.151 7.28,8.35 6.795,8.35C5.054,8.349 4.306,5.434 3.663,3.466C3.511,4.097 3.432,4.669 3.402,4.925C3.382,5.088 3.263,5.163 3.143,5.163C3.009,5.163 2.874,5.071 2.874,4.908L2.874,4.908L2.877,4.87C2.966,4.223 3.146,3.243 3.347,2.56C3.079,1.858 2.745,1.091 2.252,1.091C1.257,1.091 0.687,3.591 0.527,4.925C0.508,5.088 0.388,5.163 0.268,5.163C0.135,5.163 0,5.071 0,4.908C0,4.896 0.001,4.883 0.002,4.87C0.283,2.836 0.808,0.354 2.458,0.354ZM5.315,0.35C5.809,0.35 6.339,0.608 6.797,1.211C6.822,1.241 7.078,1.639 7.159,1.777C8.277,3.802 8.818,7.627 9.881,7.627C10.065,7.627 10.264,7.513 10.484,7.256C10.604,7.458 10.726,7.638 10.852,7.796C10.542,8.15 10.155,8.35 9.67,8.35C6.933,8.349 6.636,1.09 5.128,1.09C4.788,1.09 4.536,1.444 4.519,1.444C4.487,1.444 4.462,1.301 4.148,0.909C4.455,0.558 4.87,0.35 5.315,0.35Z"
+                            <Path Data="{StaticResource LosslessWaveIcon}"
                                   Fill="{Binding PageForegroundBrush}" />
                             </Viewbox>
                             <TextBlock Text="{Binding Album.AudioQualityBadge}"
@@ -879,6 +921,13 @@
                                 <controls:LineIcon Classes="mv2-icon" Data="{StaticResource MenuLineReplayGain}"/>
                             </MenuItem.Icon>
                         </MenuItem>
+                        <!-- GitHub #267 -->
+                        <MenuItem Header="{loc:T DiscogsGenres.Menu}"
+                                  Command="{Binding DiscogsGenresAlbumCommand}">
+                            <MenuItem.Icon>
+                                <controls:LineIcon Classes="mv2-icon" Data="{StaticResource MenuLineBadge}"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
                         <!-- GitHub #121: SendAlbumToFolderCommand existed since 2a616afb but no menu bound it. -->
                         <MenuItem Header="{loc:T SendTo.Title}"
                                   Command="{Binding SendAlbumToFolderCommand}">
@@ -951,11 +1000,34 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DiscGroup">
                     <StackPanel>
-                        <TextBlock Text="{Binding Header}"
-                                   FontSize="17" FontWeight="Bold"
-                                   Margin="0,18,0,6"
-                                   Foreground="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).PageForegroundBrush}"
-                                   IsVisible="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).HasMultipleDiscs}" />
+                        <!-- GitHub #264: a disc header plays or shuffles just that disc: right-click
+                             for Play Disc N / Shuffle Disc N, or the shuffle glyph shown on hover. -->
+                        <StackPanel Classes="disc-header"
+                                    Orientation="Horizontal" Spacing="6"
+                                    Margin="0,18,0,6"
+                                    Background="Transparent"
+                                    ContextRequested="OnDiscHeaderContextRequested"
+                                    IsVisible="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).HasMultipleDiscs}">
+                            <TextBlock Text="{Binding Header}"
+                                       FontSize="17" FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).PageForegroundBrush}" />
+                            <Button Classes="disc-shuffle row-more-dots"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="0"
+                                    Width="28" Height="28"
+                                    VerticalAlignment="Center"
+                                    Cursor="Hand"
+                                    ToolTip.Tip="{Binding ShuffleLabel}"
+                                    AutomationProperties.Name="{Binding ShuffleLabel}"
+                                    Command="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).ShuffleDiscCommand}"
+                                    CommandParameter="{Binding}">
+                                <PathIcon Data="{StaticResource ShuffleIcon}"
+                                          Width="15" Height="15"
+                                          Foreground="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).PageForegroundBrush}" />
+                            </Button>
+                        </StackPanel>
                         <ListBox Classes="track-list"
                                  ItemsSource="{Binding Tracks}"
                                  Foreground="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).PageForegroundBrush}"
@@ -1062,8 +1134,11 @@
                               VerticalAlignment="Center"
                               Margin="0,0,10,0">
                             <!-- Col 0: rating stars (collapsed when unrated) -->
-                            <!-- Click-to-rate (see LibrarySongsView): revealed on row hover, always on once rated. -->
+                            <!-- Click-to-rate (see LibrarySongsView): revealed on row hover, always on once rated.
+                                 Settings › Show Star Ratings off (Discord 11-24, Halil) collapses it; the
+                                 Auto column and its margin go with it, so no gap is left. -->
                             <controls:RatingStars Grid.Column="0"
+                                                  IsVisible="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).ShowStarRatings, FallbackValue=True}"
                                                   Value="{Binding Rating}"
                                                   Classes="row-rating"
                                                   Classes.rated="{Binding !!Rating}"
@@ -1080,8 +1155,29 @@
                                  left a favorited single as the only row in the app with no
                                  heart on it. -->
                             <Panel Grid.Column="1">
+                                <!-- Settings › Album page › Heart on every song (Discord 11-24, sina):
+                                     every row gets a clickable heart, faint until favorited, so
+                                     favoriting doesn't take the "..." menu. The press skips row
+                                     selection (OnTrackRowPointerPressed). -->
+                                <Button Classes="row-heart"
+                                        Background="Transparent" BorderThickness="0" Padding="0"
+                                        Width="22" Height="28"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Cursor="Hand"
+                                        ToolTip.Tip="{loc:T Playlist.Favorite}"
+                                        AutomationProperties.Name="{loc:T Playlist.Favorite}"
+                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Settings.AlbumShowSongHearts, FallbackValue=False}"
+                                        Command="{Binding $parent[UserControl].((vm:AlbumDetailViewModel)DataContext).ToggleFavoriteSingleCommand}"
+                                        CommandParameter="{Binding}">
+                                    <controls:HeartIcon Classes="faint-heart" Size="14"
+                                                        OffOpacity="0.28"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        IsFavorite="{Binding IsFavorite}"/>
+                                </Button>
+                                <!-- Setting off: the old look, a heart on favorites only, not clickable. -->
                                 <controls:HeartIcon Size="14" ShowWhenOff="False"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsVisible="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).Settings.AlbumShowSongHearts, FallbackValue=True}"
                                     IsFavorite="{Binding IsFavorite}"/>
                             </Panel>
                             <!-- Col 2: duration — fixed 52px, right-aligned for perfect column -->

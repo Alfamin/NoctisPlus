@@ -324,9 +324,9 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     public bool IsGridView => !IsCarouselView;
 
     /// <summary>GitHub #213: the grid as Masonry (Settings › Albums "Masonry Album Grid" or the
-    /// View menu). An artist page that interleaves its Songs section keeps the row grid: the
-    /// masonry panel lays out album cards only.</summary>
-    public bool IsMasonryView => IsGridView && _settings.AlbumGridMasonry && !_rowsHaveSections;
+    /// View menu). A genre page keeps its Songs section on top, above the Masonry cards
+    /// (<see cref="MasonrySectionRows"/>, GitHub #259).</summary>
+    public bool IsMasonryView => IsGridView && _settings.AlbumGridMasonry;
 
     /// <summary>GitHub #218: Settings › Appearance "Album Hover Zoom".</summary>
     public bool IsHoverZoom => _settings.AlbumHoverZoom;
@@ -334,8 +334,9 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     /// <summary>The row grid (the ListBox of album rows) is up.</summary>
     public bool IsRowGridView => IsGridView && !IsMasonryView;
 
-    /// <summary>The current rows carry an artist page's section headers / song rows.</summary>
-    private bool _rowsHaveSections;
+    /// <summary>The rows above the albums on a genre (or artist) page: the Songs header, its
+    /// song rows and the "Albums" header, which Masonry shows above its cards (GitHub #259).</summary>
+    public IReadOnlyList<object> MasonrySectionRows { get; private set; } = Array.Empty<object>();
 
     /// <summary>View menu: Masonry on/off (the same setting Settings shows).</summary>
     [RelayCommand]
@@ -383,12 +384,12 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     {
         CarouselAlbums = FilteredAlbumRows.OfType<AlbumRow>().SelectMany(r => r.Albums).ToList();
         OnPropertyChanged(nameof(CarouselAlbums));
-        var sections = FilteredAlbumRows.Any(r => r is not AlbumRow);
-        if (sections != _rowsHaveSections)
+        // Section rows lead the list (ComposeArtistRows): header, song rows, "Albums".
+        var sections = FilteredAlbumRows.TakeWhile(r => r is not AlbumRow).ToList();
+        if (!sections.SequenceEqual(MasonrySectionRows))
         {
-            _rowsHaveSections = sections;
-            OnPropertyChanged(nameof(IsMasonryView));
-            OnPropertyChanged(nameof(IsRowGridView));
+            MasonrySectionRows = sections;
+            OnPropertyChanged(nameof(MasonrySectionRows));
         }
     }
 
@@ -1247,7 +1248,7 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     private void PlayAlbum(Album album)
     {
         if (album == null || album.Tracks == null || album.Tracks.Count == 0) return;
-        _player.ReplaceQueueAndPlay(album.EditionTracks, 0);
+        _player.WithSource(PlaySource.ForAlbum(album)).PlayAll(album.EditionTracks);
     }
 
     /// <summary>Tile hover button: Pause/resume when this album is the loaded one, else
@@ -1259,15 +1260,22 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
         if (album.IsCurrent) { _player.PlayPauseCommand.Execute(null); return; }
         var ordered = Helpers.AlbumTile.EditionOrder(album);
         if (ordered.Count == 0) return;
-        _player.ReplaceQueueAndPlay(ordered, 0);
+        _player.WithSource(PlaySource.ForAlbum(album)).PlayAll(ordered);
     }
 
     [RelayCommand]
     private void ShuffleAlbum(Album album)
     {
         if (album == null || album.Tracks == null || album.Tracks.Count == 0) return;
-        _player.PlayShuffled(album.EditionTracks);
+        _player.WithSource(PlaySource.ForAlbum(album)).PlayShuffled(album.EditionTracks);
     }
+
+    /// <summary>"Playing from …" (Discord 11-24, sina): the genre or artist this grid is narrowed
+    /// to, else the Albums page.</summary>
+    private PlaySource GridPlaySource =>
+        GenreFilterName.Length > 0 ? PlaySource.ForGenre(GenreFilterName)
+        : ArtistFilterName.Length > 0 ? PlaySource.ForArtist(ArtistFilterName)
+        : PlaySource.Section(PlaySourceKind.Albums);
 
     /// <summary>Plays all tracks from the current filtered artist view in order.</summary>
     [RelayCommand]
@@ -1275,7 +1283,7 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     {
         var allTracks = GetAllFilteredTracks();
         if (allTracks.Count == 0) return;
-        _player.ReplaceQueueAndPlay(allTracks, 0);
+        _player.WithSource(GridPlaySource).PlayAll(allTracks);
     }
 
     /// <summary>Shuffles and plays all tracks from the current filtered artist view.</summary>
@@ -1284,7 +1292,7 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     {
         var allTracks = GetAllFilteredTracks();
         if (allTracks.Count == 0) return;
-        _player.PlayShuffled(allTracks);
+        _player.WithSource(GridPlaySource).PlayShuffled(allTracks);
     }
 
     /// <summary>
@@ -1333,7 +1341,7 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
         var songs = GetArtistSongsInOrder();
         if (songs.Count == 0) return;
         var index = songs.IndexOf(track);
-        _player.ReplaceQueueAndPlay(songs, index < 0 ? 0 : index);
+        _player.WithSource(GridPlaySource).ReplaceQueueAndPlay(songs, index < 0 ? 0 : index);
     }
 
     [RelayCommand]
@@ -1341,7 +1349,7 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
     {
         var songs = GetArtistSongsInOrder();
         if (songs.Count == 0) return;
-        _player.PlayShuffled(songs);
+        _player.WithSource(GridPlaySource).PlayShuffled(songs);
     }
 
     [RelayCommand]
@@ -1512,6 +1520,15 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
         await MetadataHelper.OpenBulkLyricsDialog(tracks, remove: false);
     }
 
+    /// <summary>GitHub #267: the album (or the Ctrl-selection it is in) → Get Genres from Discogs.</summary>
+    [RelayCommand]
+    private async Task DiscogsGenresAlbum(Album album)
+    {
+        var tracks = SelectionOr(album).SelectMany(a => a.Tracks ?? new()).Distinct().ToList();
+        ConsumeCtrlSelection();
+        await MetadataHelper.OpenDiscogsGenresDialog(tracks);
+    }
+
     /// <summary>Asks for the grouped album's name and album artist (test seam; the two-field prompt).</summary>
     internal Func<string, string, string?, string, string?, string?, string?, Task<(string First, string Second)?>> PromptGroupTarget { get; set; }
         = Views.TextPromptDialog.ShowTwoAsync;
@@ -1555,6 +1572,40 @@ public partial class LibraryAlbumsViewModel : ViewModelBase, ISearchable, IDispo
         if (result.UnwrittenFiles.Count > 0)
             await ShowGroupNotice(new Views.ConfirmationRequest(
                 Loc.T("GroupAlbums.NotWritten", result.UnwrittenFiles.Count), Loc.T("GroupAlbums.Title"),
+                Details: result.UnwrittenFiles.Take(8).ToList(), InfoOnly: true));
+    }
+
+    /// <summary>Undo Grouping: whether the album (or the Ctrl-selection it is in) holds songs a
+    /// Group into One Album / Move to Album changed that can be put back (<see cref="AlbumUndo"/>).</summary>
+    public bool CanUndoGrouping(Album album) =>
+        SelectionOr(album).Any(a => a?.Tracks is { Count: > 0 } tracks && tracks.Any(AlbumUndo.Applies));
+
+    /// <summary>
+    /// Undo Grouping (Discord 11-27): the album's (or the Ctrl-selection's) songs a grouping
+    /// changed go back to the albums and tags they had before, in the library and the files,
+    /// after a confirmation naming how many songs go back to which albums.
+    /// </summary>
+    [RelayCommand]
+    private async Task UndoGrouping(Album album)
+    {
+        var tracks = AlbumUndo.UndoableSongs(SelectionOr(album).SelectMany(a => a?.Tracks ?? new()));
+        ConsumeCtrlSelection();
+        if (tracks.Count == 0) return;
+
+        var albums = tracks
+            .Select(t => t.GroupUndo!.Before)
+            .Select(b => $"{b.Album} — {b.AlbumArtist}")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var answer = await ShowGroupNotice(new Views.ConfirmationRequest(
+            Loc.Plural("GroupAlbums.UndoConfirm", tracks.Count), Loc.T("GroupAlbums.Undo"),
+            Details: albums.Take(8).ToList(), ConfirmText: Loc.T("GroupAlbums.UndoButton")));
+        if (!answer.Confirmed) return;
+
+        var result = await _library.UndoAlbumGroupingAsync(tracks);
+        if (result.UnwrittenFiles.Count > 0)
+            await ShowGroupNotice(new Views.ConfirmationRequest(
+                Loc.T("GroupAlbums.UndoNotWritten", result.UnwrittenFiles.Count), Loc.T("GroupAlbums.Undo"),
                 Details: result.UnwrittenFiles.Take(8).ToList(), InfoOnly: true));
     }
 

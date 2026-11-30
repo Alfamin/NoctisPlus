@@ -40,7 +40,7 @@
     <Window.Styles>
 
         <!-- Top-right corner (09-13): round 34px icon buttons for filter / sort / view
-             options / view mode, an accent dot on one that is away from its default, and
+             options / view mode, an accent icon on one that is away from its default, and
              the section's one primary action as a red pill with its word. -->
         <Style Selector="Button.corner-icon">
             <Setter Property="Width" Value="34"/>
@@ -69,17 +69,11 @@
         <Style Selector="Button.corner-icon:pressed /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ChipHoverBackground}"/>
         </Style>
-        <Style Selector="Border.corner-dot">
-            <Setter Property="Width" Value="9"/>
-            <Setter Property="Height" Value="9"/>
-            <Setter Property="CornerRadius" Value="4.5"/>
-            <Setter Property="Background" Value="{DynamicResource AccentColorBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppMainBackground}"/>
-            <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Top"/>
-            <Setter Property="Margin" Value="0,-1,-1,0"/>
-            <Setter Property="IsHitTestVisible" Value="False"/>
+        <!-- Away from its default (Discord 11-26, Halil): the icon itself takes the accent. It
+             used to be an accent dot at the button's corner, which read as an unread notification. -->
+        <Style Selector="Button.corner-icon.active > PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentColorBrush}"/>
+            <Setter Property="Opacity" Value="1"/>
         </Style>
         <Style Selector="Button.corner-primary">
             <Setter Property="Padding" Value="14,7"/>
@@ -152,9 +146,10 @@
                  the window background (the content Grid and the page's own root). Opaque themes
                  look the same; with Liquid Glass those layers are translucent, and without these
                  the area behind the sidebar showed a lighter band. Inside RootPanel so it follows
-                 the pinned margin and the hover slide; 240 covers the widest left margin (236).
+                 the pinned margin and the hover slide; 380 covers the widest left margin (376: the
+                 widest dragged sidebar, SidebarWidthMetrics.Max 360, + 16).
                  Hidden while Tint Whole Window or the lyrics page paints that area itself. -->
-            <Border x:Name="PageSurroundTop" Grid.Row="0" Margin="-240,0,0,0"
+            <Border x:Name="PageSurroundTop" Grid.Row="0" Margin="-380,0,0,0"
                     Background="{DynamicResource AppMainBackground}" IsHitTestVisible="False">
                 <Border.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -165,7 +160,7 @@
                 <Border Background="{DynamicResource AppMainBackground}" />
             </Border>
             <Border x:Name="PageSurroundLeft" Grid.Row="1" HorizontalAlignment="Left"
-                    Width="240" Margin="-240,0,0,0"
+                    Width="380" Margin="-380,0,0,0"
                     Background="{DynamicResource AppMainBackground}" IsHitTestVisible="False"
                     IsVisible="{Binding #PageSurroundTop.IsVisible}">
                 <Border Background="{DynamicResource AppMainBackground}" />
@@ -203,7 +198,7 @@
                 <!-- Right: the page's corner controls. One rule for every section (09-13
                      "icons + popovers" design): filter / sort / view options are round icon
                      buttons whose popovers hold the same items the labelled pills used to,
-                     an accent dot on an icon means the control is away from its default,
+                     an accent-coloured icon means the control is away from its default,
                      the section's single primary action keeps its words as a red pill, and
                      the Library / Cover Flow segment is one icon showing the mode you would
                      switch TO. Order, left to right (11-02, every section): page option
@@ -229,7 +224,7 @@
                                 <Binding Path="!IsPageTitleVisible"/>
                             </MultiBinding>
                         </Panel.IsVisible>
-                        <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.FilterTip}">
+                        <Button Classes="corner-icon" Classes.active="{Binding IsReleaseTypeFiltered}" AutomationProperties.Name="{loc:T Main.FilterTip}">
                             <ToolTip.Tip>
                                 <TextBlock><Run Text="{loc:T Main.FilterTip}"/><Run Text=" · "/><Run Text="{Binding ReleaseTypeFilterDisplay}"/></TextBlock>
                             </ToolTip.Tip>
@@ -261,7 +256,6 @@
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
-                        <Border Classes="corner-dot" IsVisible="{Binding IsReleaseTypeFiltered}"/>
                     </Panel>
 
                     <!-- Albums grid: one filter popover (type + quality) and one sort popover. -->
@@ -274,7 +268,7 @@
                         </StackPanel.IsVisible>
 
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.FilterTip}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsAlbumFilterActive}" AutomationProperties.Name="{loc:T Main.FilterTip}">
                                 <ToolTip.Tip>
                                     <TextBlock><Run Text="{loc:T Main.FilterTip}"/><Run Text=" · "/><Run Text="{Binding ReleaseTypeFilterDisplay}"/><Run Text=" · "/><Run Text="{Binding QualityFilterDisplay}"/></TextBlock>
                                 </ToolTip.Tip>
@@ -316,11 +310,10 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsAlbumFilterActive}"/>
                         </Panel>
 
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.Sort}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsAlbumSortActive}" AutomationProperties.Name="{loc:T Main.Sort}">
                                 <ToolTip.Tip>
                                     <TextBlock><Run Text="{loc:T Main.Sort}"/><Run Text=" "/><Run Text="{Binding AlbumSortLabel}"/></TextBlock>
                                 </ToolTip.Tip>
@@ -370,7 +363,6 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsAlbumSortActive}"/>
                         </Panel>
 
                         <!-- View (GitHub #149): grid or album carousel, and the carousel's case
@@ -438,7 +430,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 IsVisible="{Binding PageActionsVisible}">
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.FilterTip}" ToolTip.Tip="{loc:T Main.FilterTip}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsSongsFilterActive}" AutomationProperties.Name="{loc:T Main.FilterTip}" ToolTip.Tip="{loc:T Main.FilterTip}">
                                 <PathIcon Data="{StaticResource FilterIcon}"/>
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedRight"
@@ -463,11 +455,10 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsSongsFilterActive}"/>
                         </Panel>
 
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.Sort}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsSongsSortActive}" AutomationProperties.Name="{loc:T Main.Sort}">
                                 <ToolTip.Tip>
                                     <TextBlock><Run Text="{loc:T Main.Sort}"/><Run Text=" "/><Run Text="{Binding PageSortColumn}"/></TextBlock>
                                 </ToolTip.Tip>
@@ -502,7 +493,8 @@
                                         <MenuItem Header="{loc:T Main.Favorite}" Command="{Binding PageSortCommand}" CommandParameter="IsFavorite">
                                             <MenuItem.Icon><controls:LineIcon Classes="mv2-icon mv2-check" Data="{StaticResource MenuLineCheck}" IsVisible="{Binding PageSortColumn, Converter={StaticResource StringEquals}, ConverterParameter=IsFavorite}"/></MenuItem.Icon>
                                         </MenuItem>
-                                        <MenuItem Header="{loc:T Main.Rating}" Command="{Binding PageSortCommand}" CommandParameter="Rating">
+                                        <MenuItem Header="{loc:T Main.Rating}" Command="{Binding PageSortCommand}" CommandParameter="Rating"
+                                                  IsVisible="{Binding ShowStarRatings}">
                                             <MenuItem.Icon><controls:LineIcon Classes="mv2-icon mv2-check" Data="{StaticResource MenuLineCheck}" IsVisible="{Binding PageSortColumn, Converter={StaticResource StringEquals}, ConverterParameter=Rating}"/></MenuItem.Icon>
                                         </MenuItem>
                                         <MenuItem Header="{loc:T Main.Year}" Command="{Binding PageSortCommand}" CommandParameter="Year">
@@ -533,7 +525,7 @@
                                         <MenuItem Header="{loc:T Main.Descending}" Command="{Binding PageSortCommand}" CommandParameter="Descending">
                                             <MenuItem.Icon><controls:LineIcon Classes="mv2-icon mv2-check" Data="{StaticResource MenuLineCheck}" IsVisible="{Binding PageSortDescending}"/></MenuItem.Icon>
                                         </MenuItem>
-                                        <!-- GitHub #156: shown exactly while the corner dot is, so the dot
+                                        <!-- GitHub #156: shown exactly while the icon is accented, so that
                                              always has a visible way back to the default order. -->
                                         <Separator IsVisible="{Binding IsSongsSortActive}" />
                                         <MenuItem Header="{loc:T Main.ResetSortToDateAdded}" Command="{Binding PageSortCommand}" CommandParameter="Reset"
@@ -543,7 +535,6 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsSongsSortActive}"/>
                         </Panel>
 
                         <Button Classes="corner-icon"
@@ -585,7 +576,7 @@
                     <!-- Playlists: sort popover + New (primary). -->
                     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding PlaylistActionsVisible}">
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.Sort}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsPlaylistSortActive}" AutomationProperties.Name="{loc:T Main.Sort}">
                                 <ToolTip.Tip>
                                     <TextBlock><Run Text="{loc:T Main.Sort}"/><Run Text=" "/><Run Text="{Binding PlaylistSortLabel}"/></TextBlock>
                                 </ToolTip.Tip>
@@ -611,7 +602,6 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsPlaylistSortActive}"/>
                         </Panel>
                         <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
                                 ToolTip.Tip="{loc:T Main.NewPlaylistTip}" VerticalAlignment="Center">
@@ -676,11 +666,20 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Artist discography: shuffle icon + Play (primary). -->
+                    <!-- Artist discography (and genre pages): Shuffle + Play, the Songs page's accent
+                         Shuffle pill (11-23 feedback: an icon-only grey Shuffle here read as a
+                         different control). -->
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 IsVisible="{Binding HasArtistActions}">
-                        <Button Classes="corner-icon" Command="{Binding PageShuffleArtistCommand}" ToolTip.Tip="{loc:T Main.ShuffleAllTip}">
-                            <PathIcon Data="{StaticResource ShuffleIcon}"/>
+                        <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
+                                Command="{Binding PageShuffleArtistCommand}"
+                                ToolTip.Tip="{loc:T Main.ShuffleAllTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Data="{StaticResource ShuffleIcon}" Width="13" Height="13"
+                                          Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:T Main.ShuffleTip}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
                         <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
                                 Command="{Binding PagePlayArtistCommand}" ToolTip.Tip="{loc:T Main.PlayAllTip}">
@@ -698,9 +697,9 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 IsVisible="{Binding ArtistSortVisible}">
                         <!-- Filter (GitHub #233): All Artists / Hide Small Artists. Flips the Settings ›
-                             Artists option; the dot shows while small artists are hidden. -->
+                             Artists option; the icon is accented while small artists are hidden. -->
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.FilterTip}" ToolTip.Tip="{loc:T Main.FilterTip}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsArtistSmallFilterActive}" AutomationProperties.Name="{loc:T Main.FilterTip}" ToolTip.Tip="{loc:T Main.FilterTip}">
                                 <PathIcon Data="{StaticResource FilterIcon}"/>
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedRight"
@@ -720,10 +719,9 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsArtistSmallFilterActive}"/>
                         </Panel>
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.Sort}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsArtistSortActive}" AutomationProperties.Name="{loc:T Main.Sort}">
                                 <ToolTip.Tip>
                                     <TextBlock><Run Text="{loc:T Main.Sort}"/><Run Text=" "/><Run Text="{Binding ArtistSortLabel}"/></TextBlock>
                                 </ToolTip.Tip>
@@ -759,7 +757,6 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsArtistSortActive}"/>
                         </Panel>
                         <!-- View: Grid / List, the same View glyph and menu shape as Albums. -->
                         <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.AlbumView}"
@@ -779,11 +776,18 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Favorites: shuffle icon + Play (primary). -->
+                    <!-- Favorites: Shuffle + Play, accent pills like the Songs page's Shuffle. -->
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 IsVisible="{Binding FavoritesActionsVisible}">
-                        <Button Classes="corner-icon" Command="{Binding PageShuffleFavoritesCommand}" ToolTip.Tip="{loc:T Main.ShuffleTip}">
-                            <PathIcon Data="{StaticResource ShuffleIcon}"/>
+                        <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
+                                Command="{Binding PageShuffleFavoritesCommand}"
+                                ToolTip.Tip="{loc:T Main.ShuffleTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Data="{StaticResource ShuffleIcon}" Width="13" Height="13"
+                                          Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:T Main.ShuffleTip}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
                         <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
                                 Command="{Binding PagePlayFavoritesCommand}" ToolTip.Tip="{loc:T Main.PlayTip}">
@@ -797,14 +801,14 @@
                     </StackPanel>
 
                     <!-- Folders: manage folders (page option, opens Settings > Library) · sort popover ·
-                         shuffle icon · Play (primary). Same shuffle-icon + Play pair as Favorites. -->
+                         Shuffle · Play. Same accent Shuffle + Play pair as Favorites. -->
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 IsVisible="{Binding FoldersActionsVisible}">
                         <Button Classes="corner-icon" Command="{Binding PageManageFoldersCommand}" ToolTip.Tip="{loc:T Main.ManageFolders}">
                             <PathIcon Data="{StaticResource FolderIcon}"/>
                         </Button>
                         <Panel VerticalAlignment="Center">
-                            <Button Classes="corner-icon" AutomationProperties.Name="{loc:T Main.Sort}">
+                            <Button Classes="corner-icon" Classes.active="{Binding IsFoldersSortActive}" AutomationProperties.Name="{loc:T Main.Sort}">
                                 <ToolTip.Tip>
                                     <TextBlock><Run Text="{loc:T Main.Sort}"/><Run Text=" "/><Run Text="{Binding FoldersSortLabel}"/></TextBlock>
                                 </ToolTip.Tip>
@@ -824,10 +828,16 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border Classes="corner-dot" IsVisible="{Binding IsFoldersSortActive}"/>
                         </Panel>
-                        <Button Classes="corner-icon" Command="{Binding PageShuffleFolderCommand}" ToolTip.Tip="{loc:T Main.ShuffleFolderTip}">
-                            <PathIcon Data="{StaticResource ShuffleIcon}"/>
+                        <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
+                                Command="{Binding PageShuffleFolderCommand}"
+                                ToolTip.Tip="{loc:T Main.ShuffleFolderTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Data="{StaticResource ShuffleIcon}" Width="13" Height="13"
+                                          Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:T Main.ShuffleTip}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
                         <Button Classes="accent-btn corner-primary" Background="{DynamicResource AccentButtonBackground}"
                                 Command="{Binding PagePlayFolderCommand}" ToolTip.Tip="{loc:T Main.PlayFolderTip}">
@@ -1191,6 +1201,30 @@
                                        IsVisible="{Binding !!Player.UpNext.Count}" />
                         </StackPanel>
                         </DockPanel>
+
+                        <!-- Discord 11-24 (sina): "Playing from …", the page the queue was started
+                             from, as a link back to it (the song shown there). Here and not on the
+                             island, which has no room for a third line. Settings › Player ›
+                             Show Where Music Plays From. -->
+                        <Button DockPanel.Dock="Top"
+                                x:Name="QueuePlayingFromButton"
+                                Classes="queue-link"
+                                Margin="17,-4,16,8"
+                                HorizontalAlignment="Left"
+                                Command="{Binding Player.OpenPlaySourceCommand}"
+                                IsVisible="{Binding Player.HasPlaySource}"
+                                ToolTip.Tip="{Binding Player.PlayingFromText}"
+                                AutomationProperties.Name="{Binding Player.PlayingFromAccessibleName, FallbackValue={x:Static vm:PlayerViewModel.PlayingFromFallbackName}}">
+                            <Border Classes="artist-text-hover" CornerRadius="3" Padding="3,1">
+                                <TextBlock Text="{Binding Player.PlayingFromText}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Opacity="0.6"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxLines="1"
+                                           Foreground="{DynamicResource QueueDrawerForeground}" />
+                            </Border>
+                        </Button>
 
                         <!-- Accent action pills: Close dismisses the popup, Clear empties the
                              queue (same confirm-guarded handler the old ghost button used).
@@ -2019,6 +2053,7 @@
 
     <!-- Plugin notice pill (IPluginHost.Notify): same glass pill as the drop-import one,
          near the top so it never covers the playback island; clears itself after a few seconds. -->
+    <!-- GitHub #261: a long notice wraps onto more lines; the 18 radius keeps one line a pill. -->
     <!-- Top status stack: the plugin notice and, under it, word timing's compact pill (icon + a few words; owner
          2026-10-18: no long sentences popping up). The pill opens the progress window with the details. -->
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,72,0,0" Spacing="8" ZIndex="40">
@@ -2046,11 +2081,12 @@
                 Background="{DynamicResource IslandBackground}"
                 BorderBrush="#22FFFFFF"
                 BorderThickness="1"
-                CornerRadius="999"
+                CornerRadius="18"
                 Padding="16,9"
     >
             <TextBlock Text="{Binding PluginNotice}"
                        FontSize="13" FontWeight="SemiBold"
+                       TextWrapping="Wrap" TextAlignment="Center" MaxLines="4"
                        TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource IslandForeground}"
                        VerticalAlignment="Center"/>
@@ -2185,6 +2221,21 @@
             IsVisible="False"
             ZIndex="10" />
 
+    <!-- Discord (Luwi 11-25): drag the sidebar's right edge to collapse or expand it; Discord
+         11-27: dragging also resizes the expanded sidebar (Halil), and a click folds or unfolds
+         it like Ctrl+B (Duckyvictus) (SidebarResizeGrip). Not a tab stop: the keyboard has
+         Ctrl+B. Fills the 8 px gap between the rail and the page, so it takes no clicks from
+         either; under the rail (ZIndex 9) so the hover-expanded rail covers it. -->
+    <Border x:Name="SidebarResizeGrip"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
+            Width="8"
+            Margin="68,8,0,12"
+            Background="Transparent"
+            Cursor="SizeWestEast"
+            ToolTip.Tip="{loc:T Sidebar.GripTip, MacKeys=True}"
+            ZIndex="9" />
+
     <!-- Sidebar: overlaid so hover-expand doesn't reflow content -->
     <Border x:Name="SidebarWrapper"
             HorizontalAlignment="Left"
@@ -2193,23 +2244,18 @@
             Margin="8,8,8,12"
             CornerRadius="20"
             ZIndex="10">
-        <Border.Transitions>
-            <Transitions>
-                <DoubleTransition Property="Width" Duration="0:0:0.2">
-                    <DoubleTransition.Easing>
-                        <CubicEaseOut/>
-                    </DoubleTransition.Easing>
-                </DoubleTransition>
-            </Transitions>
-        </Border.Transitions>
+        <!-- Width moves are animated by SidebarMotion (code-behind): one curve for hover,
+             peek and pin, with the content held still while the rail resizes. -->
         <!-- Liquid Glass host: off, paints the sidebar fill the view used to paint
              itself; on, frosts the page content scrolling past under the rail. The
              rounded clip sits on the content, not on SidebarWrapper: the glass draws its
              own rounded shape, and a clipping ancestor would hide from it the repaints of
              the page beside the rail that its blur reads (see GlassReach). -->
+        <!-- Tint follows Settings › Glass Opacity, like the queue drawer and the islands
+             (it was a fixed 0.55, so sidebar and queue never matched). -->
         <controls:GlassPanel Background="{DynamicResource IslandBackground}"
                              CornerRadius="20"
-                             GlassTintOpacity="0.55">
+                             GlassTintOpacity="{Binding Player.IslandBackgroundOpacity}">
             <Border CornerRadius="20" ClipToBounds="True">
                 <views:SidebarView x:Name="SidebarPane"
                                    HorizontalAlignment="Stretch"

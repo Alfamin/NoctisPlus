@@ -37,6 +37,15 @@ public class AppSettings : IJsonOnDeserializing
     /// takes every song Android's media index knows (MediaStore), besides the folders.</summary>
     public bool PhoneAllMusic { get; set; }
 
+    /// <summary>Phone, Settings › Library › Scan Library: how often a start rescans while
+    /// <see cref="ScanOnStartup"/> is on, "" (every start, the default), "Daily" or "Weekly"
+    /// (Mobile ScanSchedules). ScanOnStartup off is Manual Only.</summary>
+    public string PhoneScanSchedule { get; set; } = "";
+
+    /// <summary>Phone: when the last library scan finished (UTC), started or asked for; Daily and
+    /// Weekly count from it, Settings › Rescan Library shows it.</summary>
+    public DateTime? PhoneLastScanUtc { get; set; }
+
     /// <summary>GitHub #71: whether files/folders dropped onto Noctis are moved into the
     /// managed "Noctis Imports" folder and added to the library (true, the original
     /// behaviour) or played/queued from where they are without touching the library.
@@ -51,6 +60,17 @@ public class AppSettings : IJsonOnDeserializing
     /// and the Added / Favorite columns.</summary>
     public bool PlaylistShowAlbumHeaders { get; set; } = true;
     public bool PlaylistShowNewBadge { get; set; } = true;
+
+    /// <summary>How many days a track stays NEW on a playlist page (11-23; it was always 7).
+    /// One of <see cref="PlaylistNewBadgeDayChoices"/>.</summary>
+    public int PlaylistNewBadgeDays { get; set; } = 7;
+
+    /// <summary>The NEW badge lengths Settings offers, in days.</summary>
+    public static IReadOnlyList<int> PlaylistNewBadgeDayChoices { get; } = new[] { 1, 3, 7, 14, 30 };
+
+    /// <summary>The nearest of <see cref="PlaylistNewBadgeDayChoices"/>: a hand-edited value snaps.</summary>
+    public static int SnapPlaylistNewBadgeDays(int days) =>
+        PlaylistNewBadgeDayChoices.MinBy(c => Math.Abs((long)c - days));
     public bool PlaylistShowAddedColumn { get; set; } = true;
     public bool PlaylistShowFavoriteColumn { get; set; } = true;
 
@@ -58,6 +78,13 @@ public class AppSettings : IJsonOnDeserializing
     /// (Discord, DendyAly 11-02). Off hides it and skips its artist pictures and the
     /// suggestion scan; the track list takes the width.</summary>
     public bool PlaylistShowSideRail { get; set; } = true;
+
+    /// <summary>Album pages show a clickable heart on every song row, faint until favorited
+    /// (Discord 11-24, sina: favoriting from an album took the "..." menu). Off shows the
+    /// heart only on favorited songs and it can't be clicked, the old look. On for a new
+    /// install; a settings.json saved before the setting existed keeps it off
+    /// (<see cref="OnDeserializing"/>).</summary>
+    public bool AlbumShowSongHearts { get; set; } = true;
 
     /// <summary>File paths explicitly removed from the library. Skipped during rescans.</summary>
     public List<string> ExcludedFilePaths { get; set; } = new();
@@ -109,9 +136,12 @@ public class AppSettings : IJsonOnDeserializing
     /// <summary>Plugin id → setting key → value (invariant text) for settings declared in plugin.json.</summary>
     public Dictionary<string, Dictionary<string, string>> PluginSettingValues { get; set; } = new();
 
-    /// <summary>Plugin id → "version|sha256" of an installed copy whose zip matched its official
-    /// listing (plugins/index.json, author Noctis) at install time. Only these show the verified
-    /// mark in Settings → Plugins; written by the plugin host on install, dropped on remove.</summary>
+    /// <summary>Plugin id → "version|zip sha256|payload hash" of an installed copy whose zip matched
+    /// its official listing (plugins/index.json, author Noctis) at install time; the payload hash is
+    /// of the files installed (PluginPayloadHash), checked at every load. A fourth part "pinned"
+    /// marks a payload hash taken at first load from a record written by 1.7.3 or older, until the
+    /// listed zip confirms it. Only these show the verified mark in Settings → Plugins; written by
+    /// the plugin host on install, dropped on remove.</summary>
     public Dictionary<string, string> VerifiedOfficialPlugins { get; set; } = new();
 
     /// <summary>
@@ -217,10 +247,18 @@ public class AppSettings : IJsonOnDeserializing
     /// unknown reads as Cover.</summary>
     public string MobileNowPlayingArtwork { get; set; } = "Cover";
 
+    /// <summary>Phone: Settings › Appearance › Animated Covers, "Off", "WifiOnly" (the default) or
+    /// "Always": when Now Playing's cover moves and the computer's loops may download.</summary>
+    public string MobileAnimatedCovers { get; set; } = "WifiOnly";
+
     /// <summary>Phone: the sort each list was left in, by list ("Nav.Songs", "Nav.Playlists",
     /// "Playlist:{id}"): a sort name, with " desc" when reversed. A list in its own order has no
     /// entry; a name the phone does not know reads as its own order.</summary>
     public Dictionary<string, string> MobileListSorts { get; set; } = new();
+
+    /// <summary>Phone: Search's Recent Searches, newest first, each once (ignoring case), at most
+    /// ten. A search is kept once a result is opened or the keyboard's Search key is pressed.</summary>
+    public List<string> MobileRecentSearches { get; set; } = new();
 
     /// <summary>Phone, Settings › Appearance › Now Playing Background: how dark the wash behind
     /// Now Playing is, -50 (darker) to 50 (brighter); 0, the default, is the stock shade.</summary>
@@ -241,6 +279,11 @@ public class AppSettings : IJsonOnDeserializing
     /// clear glass instead of the dark tinted pill. Off by default.</summary>
     public bool MobileGlassTabPill { get; set; }
 
+    /// <summary>Phone, Settings › Appearance › Reduce Glass (beta testers 11-22): the menus, the
+    /// floating bars and the header buttons draw a plain fill instead of Liquid Glass (no backdrop
+    /// blur or lens). Off by default.</summary>
+    public bool MobileReduceGlass { get; set; }
+
     /// <summary>Phone, Settings › Tab Bar (beta testers 11-17): the tabs on the bottom bar, in order,
     /// by name ("Home", "Songs", ...). Empty (the default, and what a settings file without the field
     /// reads as) = Home, Favorites, Playlists, Library, Search. Names this build does not know are
@@ -251,6 +294,11 @@ public class AppSettings : IJsonOnDeserializing
     /// already played in a History section above the current track (a tap plays one again). Off by
     /// default: played songs leave the Queue page, as they always have.</summary>
     public bool MobileQueueShowHistory { get; set; }
+
+    /// <summary>Phone, Settings › Account › Show Remote on Home (Discord beta 11-22): a Remote button
+    /// next to the profile picture on Home, while signed in. On by default (a settings file without
+    /// the field reads as on; a saved false stays off).</summary>
+    public bool MobileHomeRemote { get; set; } = true;
 
     /// <summary>Phone, Settings › Downloads › Download on Wi-Fi Only: the phone fetches songs from the
     /// computer only on an unmetered network (Wi-Fi), never over mobile data. On by default.</summary>
@@ -376,6 +424,19 @@ public class AppSettings : IJsonOnDeserializing
 
     public int PlayPauseFadeMs { get; set; } = 300;
 
+    /// <summary>Skip Silence (Discord, Spark 11-23): a song starts at its first sound and ends
+    /// after its last one; the silence at both ends is measured in the background (ffmpeg or libVLC),
+    /// files are never changed. Off by default.</summary>
+    public bool SkipSilenceEnabled { get; set; }
+
+    /// <summary>Skip Silence level in dBFS: anything quieter counts as silence
+    /// (<see cref="SkipSilenceThresholdMin"/> to <see cref="SkipSilenceThresholdMax"/>).</summary>
+    public int SkipSilenceThresholdDb { get; set; } = SkipSilenceThresholdDefault;
+
+    public const int SkipSilenceThresholdDefault = -50;
+    public const int SkipSilenceThresholdMin = -80;
+    public const int SkipSilenceThresholdMax = -20;
+
     /// <summary>GitHub #101: how much of a song (percent) has to be heard before the play
     /// counts (play count, Last Played, the play log). 0 = as soon as it starts, the old
     /// behaviour; otherwise one of <see cref="PlayCountThresholdChoices"/>. Half the song on a
@@ -432,6 +493,19 @@ public class AppSettings : IJsonOnDeserializing
     /// <summary>Owner #100: pages ("playlist:…", "album:…", "artist:…") whose header toggle is off: their songs you don't
     /// have are left out of the queue.</summary>
     public List<string> StreamOffPages { get; set; } = [];
+    /// <summary>Keep Shuffle On (Discord 11-23): while Shuffle is on, playing an album, playlist or
+    /// song list keeps it on and shuffles the new music. Off by default (a new list plays in order
+    /// and turns Shuffle off).</summary>
+    public bool KeepShuffleOn { get; set; }
+
+    /// <summary>Show Where Music Plays From (Discord 11-24, sina): the queue drawer's "Playing from …"
+    /// link to the page the queue was started from. On by default (it is not on the island).</summary>
+    public bool ShowPlaySource { get; set; } = true;
+
+    /// <summary>Song Title Opens Where It Plays From (Discord 11-24, sina): the island title's click
+    /// opens the page the song plays from at the song, instead of its album. Off by default.</summary>
+    public bool TitleOpensPlaySource { get; set; }
+
     /// <summary>Missing Songs (GitHub #154): a queued song whose file is gone is taken off the
     /// queue when playback passes over it; off (the default) keeps it there, marked missing.</summary>
     public bool RemoveMissingFromQueue { get; set; }
@@ -477,6 +551,12 @@ public class AppSettings : IJsonOnDeserializing
     /// page opens, and keep it in a size-capped cache. Off by default: it asks Apple about
     /// every album opened.</summary>
     public bool AnimatedArtworkAutoFetch { get; set; }
+
+    /// <summary>Settings › Artwork › Artist videos: play an artist's Apple Music motion video
+    /// behind their page's header when one exists (only while <see cref="EnableAnimatedCovers"/>
+    /// is on), kept in the same size-capped cache as the album loops. Off by default: it asks
+    /// Apple about every artist page opened.</summary>
+    public bool ArtistVideos { get; set; }
 
     /// <summary>The cap of that cache in MB; one of <see cref="AnimatedArtworkCacheSizeChoices"/>.</summary>
     public int AnimatedArtworkCacheMb { get; set; } = 1024;
@@ -640,11 +720,15 @@ public class AppSettings : IJsonOnDeserializing
     /// <summary>Also embed the plain lyrics in the audio file's tags when saving.</summary>
     public bool LyricsStudioEmbedTags { get; set; }
 
-    /// <summary>Songs with no lyrics at all: look the plain text up online (LRCLIB) before falling back to transcription.</summary>
+    /// <summary>Songs with no lyrics at all: look the plain text up online (LRCLIB, then Genius while it is on) before falling back to transcription.</summary>
     public bool LyricsStudioOnlineLyrics { get; set; } = true;
 
     /// <summary>Also save the timings as a .ttml sidecar, for players that read TTML but not ELRC (Discord: Light Cone).</summary>
     public bool LyricsStudioSaveTtml { get; set; }
+
+    /// <summary>Lyrics Studio's files for word-timed lyrics: a <see cref="Models.LyricsStudioFiles"/> name
+    /// (ELRC and LRC, ELRC only, LRC only).</summary>
+    public string LyricsStudioFiles { get; set; } = nameof(Models.LyricsStudioFiles.ElrcAndLrc);
 
     /// <summary>The Studio's live preview pane beside the review is open (10-14).</summary>
     public bool LyricsStudioLivePreview { get; set; } = true;
@@ -657,6 +741,10 @@ public class AppSettings : IJsonOnDeserializing
     public bool ShowArtworkColumn { get; set; } = true;
     public bool ShowGenreColumn { get; set; } = true;
     public bool ShowRatingColumn { get; set; } = true;
+    /// <summary>Settings › Library › Show Star Ratings (Discord 11-24, Halil): off hides the stars on
+    /// album rows, the Songs page Rating column and the Rate menu item for people who never rate.
+    /// Ratings stay in the library and in Edit Info. ShowRatingColumn keeps its own value.</summary>
+    public bool ShowStarRatings { get; set; } = true;
     public bool ShowBpmColumn { get; set; }
     public bool ShowBitrateColumn { get; set; }
     public bool ShowSampleRateColumn { get; set; }
@@ -715,6 +803,12 @@ public class AppSettings : IJsonOnDeserializing
     /// <summary>Artist page Albums tab layout (GitHub #149): "grid" or "carousel". One
     /// setting for every artist, like the release sort.</summary>
     public string ArtistAlbumsViewMode { get; set; } = "grid";
+
+    /// <summary>Artist page Singles &amp; EPs and Live Albums tab layouts: "grid" or "carousel".
+    /// Each tab keeps its own choice (one for every artist), so the Albums tab's carousel
+    /// doesn't switch the other tabs.</summary>
+    public string ArtistSinglesViewMode { get; set; } = "grid";
+    public string ArtistLiveViewMode { get; set; } = "grid";
 
     /// <summary>How albums are dressed in the album carousel: "Cover" (default), "JewelCase",
     /// "Vinyl" or "Cassette" (<see cref="AlbumCarouselStyles.Parse"/>). Shared by both carousels.</summary>
@@ -928,6 +1022,10 @@ public class AppSettings : IJsonOnDeserializing
     /// is 1.6.9's look: 8px between covers and one row height for every Albums row.</summary>
     public bool AlbumGridWideSpacing { get; set; }
 
+    /// <summary>GitHub #258: album cards (Albums grid, Home, artist page, More By Artist) end
+    /// their caption with the album's song count ("Artist · 1982 · 12 songs"). On by default.</summary>
+    public bool ShowAlbumSongCount { get; set; } = true;
+
     /// <summary>GitHub #218: in the Albums grid the hovered album grows a little with a soft
     /// glow; no other album moves (GitHub #250). Off by default.</summary>
     public bool AlbumHoverZoom { get; set; }
@@ -1038,6 +1136,14 @@ public class AppSettings : IJsonOnDeserializing
     /// carries no time labels.</summary>
     public bool PlaybackBarShowTime { get; set; }
 
+    /// <summary>Discord 11-23: clicking the island's time swaps its lower line between the time
+    /// left ("-2:41", the default) and the song's total length ("4:05").</summary>
+    public bool PlaybackBarTimeShowsTotal { get; set; }
+
+    /// <summary>Discord 11-23: the island shows a small volume slider next to its Volume button
+    /// all the time instead of popping one up (the button then mutes on click). Off by default.</summary>
+    public bool PlaybackBarInlineVolume { get; set; }
+
     /// <summary>GitHub #93: the island and mini player seek bars draw the track's waveform
     /// (decoded in the background with ffmpeg, cached under cache/waveforms). Off by
     /// default — when off nothing is decoded and the plain seek line stays.</summary>
@@ -1064,11 +1170,23 @@ public class AppSettings : IJsonOnDeserializing
     /// Off by default to preserve the compact icon rail.</summary>
     public bool SidebarAlwaysExpanded { get; set; } = false;
 
+    /// <summary>Width of the expanded sidebar in DIPs (Discord 11-27): its right edge drags.
+    /// See <see cref="SidebarWidthMetrics"/> for the range.</summary>
+    public double SidebarExpandedWidth { get; set; } = SidebarWidthMetrics.Default;
+
     /// <summary>GitHub #233: the sidebar is hidden entirely (the page takes the full width) and
     /// slides in over the page while the pointer is at the left window edge or on it. Off by
     /// default. Settings greys it out while <see cref="SidebarAlwaysExpanded"/> is on, and
     /// the other way round.</summary>
     public bool SidebarAutoHide { get; set; }
+
+    /// <summary>New Playlist and Folder Position (Discord 11-24, sina): new playlists and New
+    /// Folder… folders go first in the sidebar list instead of last. Off (Bottom) by default.</summary>
+    public bool NewPlaylistsAtTop { get; set; }
+
+    /// <summary>Remove Empty Folders (Discord 11-24, sina): a sidebar folder whose last playlist is
+    /// moved out or deleted is removed too, instead of staying empty. Off by default.</summary>
+    public bool RemoveEmptyPlaylistFolders { get; set; }
 
     /// <summary>Sidebar page keys ("home", "songs", …) in the order the user arranged them in
     /// Settings › General › Sidebar (GitHub #199). Empty = the built-in order; a page missing
@@ -1159,6 +1277,12 @@ public class AppSettings : IJsonOnDeserializing
     /// ("Tyler, The Creator", "AC/DC"). Settings saved before the list existed load the
     /// built-ins (ArtistCredit.DefaultProtectedNames); an emptied list stays empty.</summary>
     public List<string> ArtistProtectedNames { get; set; } = ArtistCredit.DefaultProtectedNames.ToList();
+
+    /// <summary>GitHub #260: separators that split one genre tag into several genres ("Rock, Pop"),
+    /// on top of ';', which always splits. Read-time only (grouping and display); files keep their
+    /// genre text. Settings saved before the list existed load GenreSeparators.Defaults (","); an
+    /// emptied list stays empty.</summary>
+    public List<string> GenreTagSeparators { get; set; } = GenreSeparators.Defaults.ToList();
 
     /// <summary>The join (ArtistCredit.JoinText) the indexed artist credits were read with —
     /// multi-value artist tags are joined with it. Every build before GitHub #117 used ", ".
@@ -1433,6 +1557,18 @@ public class AppSettings : IJsonOnDeserializing
     /// with the song) instead of replacing the cover. Off by default.</summary>
     public bool MusicVideoAsBackground { get; set; }
 
+    /// <summary>Discord #feedback 11-25: a song without a music video of its own gets one found
+    /// on YouTube (yt-dlp search), streamed muted behind the lyrics. Off by default: it sends
+    /// the song's artist and title to YouTube.</summary>
+    public bool MusicVideoAutoFind { get; set; }
+
+    /// <summary>11-25: yt-dlp reads the YouTube sign-in (cookies) of <see cref="MusicVideoCookiesBrowser"/>
+    /// for the music video lookups, past YouTube's "confirm you're not a bot". Off by default.</summary>
+    public bool MusicVideoUseBrowserCookies { get; set; }
+
+    /// <summary>yt-dlp's <c>--cookies-from-browser</c> name ("firefox", "chrome", "edge"…).</summary>
+    public string MusicVideoCookiesBrowser { get; set; } = "firefox";
+
     /// <summary>Opt-in fullscreen focus — dims everything but the active line and its
     /// closest neighbors while the lyrics page is fullscreen.</summary>
     public bool LyricsFullScreenFocusEnabled { get; set; }
@@ -1472,6 +1608,11 @@ public class AppSettings : IJsonOnDeserializing
     /// middle when the song has no lyrics (none found, instrumental, or marked as none),
     /// instead of leaving the lyrics half empty. Ships on.</summary>
     public bool LyricsCenterWhenNoLyrics { get; set; } = true;
+
+    /// <summary>The lyrics page follows the sung line again a few seconds after the user
+    /// scrolled away (on, as it always did); off keeps the view where it was scrolled until
+    /// the Follow pill is pressed (11-23 feedback).</summary>
+    public bool LyricsAutoReturnToLine { get; set; } = true;
 
     /// <summary>Discord (f7uh): the lyrics page hides the lyrics and shows the centred player
     /// even when the song has lyrics (island ⋯ ▸ Lyrics Display ▸ Hide Lyrics). The lyrics
@@ -1517,6 +1658,14 @@ public class AppSettings : IJsonOnDeserializing
     public bool BulkLyricsRecheck { get; set; }
     public bool BulkLyricsReviewFirst { get; set; }
 
+    /// <summary>GitHub #267: the Get Genres from Discogs dialog's options as last set. Source is
+    /// "Styles" (the default), "Genres" or "StylesAndGenres"; MaxGenres 0 = all; the master release
+    /// unless UseRelease; the found genres replace the album's unless AddToExisting.</summary>
+    public string DiscogsGenreSource { get; set; } = "Styles";
+    public int DiscogsMaxGenres { get; set; }
+    public bool DiscogsUseRelease { get; set; }
+    public bool DiscogsAddToExisting { get; set; }
+
     /// <summary>GitHub #219: every song without synced lyrics is looked up gradually in the background
     /// (and new songs as they arrive); misses are asked again after a month. Off by default.</summary>
     public bool LyricsAutoFindLibrary { get; set; }
@@ -1554,6 +1703,11 @@ public class AppSettings : IJsonOnDeserializing
     /// Off: a third-party relay whose loose match often credits the composer, so fewer answers validate.</summary>
     public bool LrcMuxEnabled { get; set; }
 
+    /// <summary>GitHub #265: whether Genius (genius.com, keyless) is searched automatically for plain
+    /// lyrics. Never synced, so it only fills songs no timed source has — often rarer artists —
+    /// and gives Lyrics Studio words to time. Two requests per lookup (search, song page).</summary>
+    public bool GeniusEnabled { get; set; } = true;
+
     /// <summary>Whether YouTube Music (line-synced) is searched automatically. Off on fresh
     /// installs: three round trips and ~1 MB of responses per lookup, on pinned client versions.</summary>
     public bool YouTubeMusicLyricsEnabled { get; set; }
@@ -1575,6 +1729,24 @@ public class AppSettings : IJsonOnDeserializing
     /// <summary>Override path to ffmpeg. Empty = auto-detect (app dir, then PATH).</summary>
     public string FfmpegPath { get; set; } = string.Empty;
 
+    /// <summary>The Convert dialog's options as of the last conversion started, so the next one
+    /// opens with them (Discord request 11-21). Checked against the dialog's choices on open: a
+    /// value it no longer offers falls back to its default. "Overwrite existing files" is not
+    /// kept: it replaces files on disk and stays a per-run choice.</summary>
+    public string ConverterFormat { get; set; } = "mp3";
+    public int ConverterBitrateKbps { get; set; } = 320;
+    public string ConverterBitDepth { get; set; } = "Auto";
+    /// <summary>WAV / AIFF depth as last used for one of them; empty = follow the source (24-bit
+    /// for a 24-bit source, else 16).</summary>
+    public string ConverterPcmBitDepth { get; set; } = string.Empty;
+    public string ConverterDsdRate { get; set; } = "DSD64";
+    /// <summary>Empty = next to each source file. A folder on this computer's disks (computers.json).</summary>
+    public string ConverterOutputFolder { get; set; } = string.Empty;
+    public string ConverterFilenamePattern { get; set; } = "%artist% - %title%";
+    public bool ConverterCopyTags { get; set; } = true;
+    public bool ConverterEmbedArtwork { get; set; } = true;
+    public bool ConverterAddToLibrary { get; set; } = true;
+
     // ── ReplayGain ──
 
     /// <summary>"Off", "Track", "Album", or "Auto" (album when same-album sequence else track).
@@ -1586,6 +1758,10 @@ public class AppSettings : IJsonOnDeserializing
 
     /// <summary>Pre-amp in dB applied on top of the RG tag value.</summary>
     public double ReplayGainPreampDb { get; set; } = 0.0;
+
+    /// <summary>The phone's Prevent Clipping (Settings › Listening › ReplayGain): a boost stops at
+    /// the song's peak headroom (ReplayGainLevel). The desktop does not read it.</summary>
+    public bool ReplayGainPreventClipping { get; set; } = true;
 
     /// <summary>GitHub #148: measure new files (found by the folder watcher or a library scan)
     /// and write ReplayGain tags into them once their album has finished copying. Off by
@@ -1629,6 +1805,7 @@ public class AppSettings : IJsonOnDeserializing
         EqPreampDb = Math.Clamp(EqPreampDb, Services.ParametricEqMath.EqPreampMinDb, Services.ParametricEqMath.EqPreampMaxDb);
         CrossfadeDuration = Math.Clamp(CrossfadeDuration, 1, 12);
         PlayPauseFadeMs = Math.Clamp(PlayPauseFadeMs, 100, 2000);
+        SkipSilenceThresholdDb = Math.Clamp(SkipSilenceThresholdDb, SkipSilenceThresholdMin, SkipSilenceThresholdMax);
         AudioBalance = Math.Clamp(AudioBalance, -100, 100);
         SleepTimerFadeSeconds = SnapSleepTimerFadeSeconds(SleepTimerFadeSeconds);
         PlayCountThresholdPercent = SnapPlayCountThreshold(PlayCountThresholdPercent);
@@ -1664,6 +1841,7 @@ public class AppSettings : IJsonOnDeserializing
         if (PlaybackBarWidth == 626) PlaybackBarWidth = 536;
         PlaybackBarSkipSeconds = PlaybackBarSkipSeconds is 10 or 15 or 30 ? PlaybackBarSkipSeconds : 15;
         QueuePanelWidth = QueuePanelMetrics.Clamp(QueuePanelWidth);
+        SidebarExpandedWidth = SidebarWidthMetrics.Clamp(SidebarExpandedWidth);
     }
 
     /// <summary>
@@ -1684,6 +1862,8 @@ public class AppSettings : IJsonOnDeserializing
         // New-install defaults of 2026-11-14: plays counted at the start, drops moved in.
         PlayCountThresholdPercent = 0;
         ImportDroppedMedia = true;
+        // Album song-row hearts (2026-11-24): favorited songs only, not clickable.
+        AlbumShowSongHearts = false;
     }
 
     // ── One data folder, several Noctis versions (GitHub #230) ──
@@ -1703,6 +1883,11 @@ public class AppSettings : IJsonOnDeserializing
     /// <summary>The newer version the "saved by a newer Noctis" notice was last shown for,
     /// so it shows once per newer version rather than on every start.</summary>
     public string NewerVersionNoticeShownFor { get; set; } = "";
+
+    /// <summary>The last version whose What's new (Settings › About) was opened. Empty until the
+    /// first load sets it: to this version on a new profile (no dot), to the version that last
+    /// saved the settings after an update (the dot shows until What's new is opened).</summary>
+    public string WhatsNewSeenVersion { get; set; } = "";
 
     /// <summary>Set on load when <see cref="WrittenByVersion"/> is newer than this build:
     /// that version. Not saved.</summary>
