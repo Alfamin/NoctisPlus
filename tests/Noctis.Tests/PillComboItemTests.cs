@@ -71,8 +71,17 @@ public class PillComboItemTests
         var owner = TopLevel.GetTopLevel(combo) as Window;
         owner?.Activate();
         Pump(10);
-        combo.IsDropDownOpen = true;
-        Pump(60);
+        // On a loaded machine a just-opened drop-down can close by itself (the editable genre box, seen on CI): focus
+        // the box and open it again. What is checked here is how its rows look.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            combo.Focus();
+            combo.IsDropDownOpen = true;
+            Pump(60);
+            if (combo.IsDropDownOpen) break;
+            Pump(200);
+            owner?.Activate();
+        }
         Assert.True(combo.IsDropDownOpen, $"{combo.Name} closed; window active={owner?.IsActive}");
         Assert.True(combo.ItemCount > 1);
 
