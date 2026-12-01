@@ -251,13 +251,40 @@ internal sealed class WordLyricsService(ILibraryService library, Func<AppSetting
         if (ProgressivePlayback.ProgressiveTransfer.IsDownloading(track.FilePath) || !File.Exists(track.FilePath)) return;
         _playingAsked = true;
         var path = track.FilePath;
+        Volatile.Write(ref _askingPath, path);
         QueueTimingWork(() =>
         {
-            var message = worker.AskPlayed(path, out var accepted);
-            if (!accepted) return;
-            worker.MakeRoom(path);
-            if (message is { Length: > 0 } && !message.StartsWith("Already", StringComparison.Ordinal)) Log("played song: " + message);
+            try
+            {
+                var message = worker.AskPlayed(path, out var accepted);
+                if (!accepted) return;
+                worker.MakeRoom(path);
+                if (message is { Length: > 0 } && !message.StartsWith("Already", StringComparison.Ordinal)) Log("played song: " + message);
+            }
+            finally { Interlocked.CompareExchange(ref _askingPath, null, path); }
         });
+    }
+
+    private string? _askingPath;
+
+    /// <summary>Owner #319: word timing may still bring lyrics for this song, also while nothing is said yet (the online
+    /// sources go first, the file still arrives, the first seconds of play). False once it could not, or never will.
+    /// The lyrics page centres only then. UI thread.</summary>
+    internal bool MayStillTime(Track track)
+    {
+        if (_disposed || _worker is not { } worker || track.NoLyrics || track.IsRemoteStream) return false;
+        var path = track.FilePath;
+        var timingPath = Volatile.Read(ref _playingTimingPath);
+        if (timingPath is not null && SameSong(path, Volatile.Read(ref _playingPath))) path = timingPath;
+        if (!string.IsNullOrWhiteSpace(path) && worker.Expects(path)) return true;
+        // Not asked yet: only what PlayerMoved will still ask for.
+        if (!TimePlayed || !BackendReady) return false;
+        if (SameSong(path, Volatile.Read(ref _askingPath))) return true;
+        if (_playingAsked && ReferenceEquals(track, _playing)) return false;
+        if (track.IsPendingStream) return true;
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (ProgressivePlayback.ProgressiveTransfer.IsDownloading(path)) return true;
+        return File.Exists(path) && Worker.CanRead(path) && !worker.AutomaticBlocked(path) && !Worker.HasWordLyrics(path);
     }
 
     private readonly object _timingWorkGate = new();
@@ -530,11 +557,14 @@ internal sealed class WordLyricsService(ILibraryService library, Func<AppSetting
     /// <summary>Opens Settings → Features at WordLyrics (set by the shell).</summary>
     internal Action? OpenSettings { get; set; }
 
+    /// <summary>Tests only: the real check wants the downloaded models.</summary>
+    internal bool? BackendReadyForTests { get; set; }
     /// <summary>Installed, new enough, Python and both models present: nothing would be downloaded.</summary>
     internal bool BackendReady
     {
         get
         {
+            if (BackendReadyForTests is { } ready) return ready;
             try { return _worker is { } worker && new Tool(worker.Options.Folder).Ready; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
         }

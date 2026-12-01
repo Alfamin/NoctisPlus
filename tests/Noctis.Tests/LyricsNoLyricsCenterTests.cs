@@ -305,6 +305,28 @@ public class LyricsNoLyricsCenterTests : IDisposable
         Assert.DoesNotContain(true, rig.History);
     }
 
+    /// <summary>Owner #319: an empty online search is not the end while WordLyrics can still deliver, also before it
+    /// says anything. The page centres once, after WordLyrics could not either.</summary>
+    [AvaloniaFact]
+    public async Task WordLyricsStillToCome_StaysLeft_ThenCentersOnceItCannot()
+    {
+        var rig = Mount();
+        rig.Vm.NoLyricsSettle = TimeSpan.FromMilliseconds(100);
+        var coming = true;
+        rig.Vm.WordTimingMayCome = _ => coming;
+        await OpenAsync(rig, NewTrack());
+        await PumpUntilAsync(() => rig.Vm.IsNoLyricsCentered, 600);
+
+        Assert.False(rig.Vm.IsNoLyricsCentered);
+        Assert.DoesNotContain(true, rig.History);
+
+        coming = false; // no event: the page looks again by itself
+        await PumpUntilAsync(() => rig.Vm.IsNoLyricsCentered);
+
+        Assert.True(rig.Vm.IsNoLyricsCentered);
+        Assert.Single(rig.History, centred => centred);
+    }
+
     [AvaloniaFact]
     public async Task RemoveLyrics_Centers()
     {

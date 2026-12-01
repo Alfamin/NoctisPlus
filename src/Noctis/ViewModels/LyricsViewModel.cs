@@ -656,6 +656,11 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     /// still true after this long.</summary>
     internal TimeSpan NoLyricsSettle { get; set; } = TimeSpan.FromMilliseconds(900);
     private Avalonia.Threading.DispatcherTimer? _centreTimer;
+    private bool _waitedForWordTiming;
+
+    /// <summary>Owner #319: <see cref="WordLyricsService.MayStillTime"/>, set with the service.</summary>
+    internal Func<Track, bool>? WordTimingMayCome { get; set; }
+    private bool WordTimingStillToCome => _player.CurrentTrack is { } track && WordTimingMayCome?.Invoke(track) == true;
 
     private bool NothingToShow => _player.LyricsCenterWhenNoLyrics && _player.CurrentTrack != null && ShowSearchButton && !IsSearching
         && !HasPendingWordTiming && LyricLines.Count == 0 && UnsyncedLines.Count == 0;
@@ -663,14 +668,19 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     private void CentreWhenSettled()
     {
         if (IsNoLyricsCentered) return;
-        if (NoLyricsSettle <= TimeSpan.Zero) { IsNoLyricsCentered = true; return; }
+        if (NoLyricsSettle <= TimeSpan.Zero) { if (!WordTimingStillToCome) IsNoLyricsCentered = true; return; }
         if (_centreTimer is null)
         {
             _centreTimer = new Avalonia.Threading.DispatcherTimer();
             _centreTimer.Tick += (_, _) =>
             {
                 _centreTimer.Stop();
-                if (!_holdNoLyricsCentered && NothingToShow) IsNoLyricsCentered = true;
+                if (_holdNoLyricsCentered || !NothingToShow) return;
+                // Owner #319: while word timing can still deliver, look again; and one more wait after it stops, so
+                // lyrics it just wrote can land.
+                var coming = WordTimingStillToCome;
+                if (coming || _waitedForWordTiming) { _waitedForWordTiming = coming; _centreTimer.Start(); return; }
+                IsNoLyricsCentered = true;
             };
         }
         // Counted from the latest change.
@@ -4532,6 +4542,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         if (_wordTiming is not null) _wordTiming.Changed -= RefreshWordTiming;
         _wordTiming = service;
         service.Changed += RefreshWordTiming;
+        WordTimingMayCome = service.MayStillTime;
         RefreshWordTiming();
     }
     private SongTimingStatus _currentWordTimingStatus;

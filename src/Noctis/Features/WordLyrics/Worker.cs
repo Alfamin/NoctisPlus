@@ -199,6 +199,21 @@ internal sealed class Worker : IDisposable
             return item.NotBefore > DateTime.UtcNow ? SongTimingStatus.Retry : SongTimingStatus.Queued;
         }
     }
+    /// <summary>Owner #319: the song is on the list and will still be tried, also while <see cref="StatusFor"/> says
+    /// nothing yet (the online sources go first). False once it failed (put off for days) or was taken off.</summary>
+    internal bool Expects(string path)
+    {
+        lock (_gate)
+        {
+            if (_disposed || IsIgnored(path) || !_items.TryGetValue(path, out var item) || item.Deferred || item.Silent) return false;
+            if (!UserRepair(item) && (AutomaticBlocked(path) || HasTtml(path))) return false;
+            if (item.Action == TimingAction.Missing && !_activePaths.Contains(path) && HasWordLyrics(path)) return false;
+            return _activePaths.Contains(path) || item.Asked || _options.Auto;
+        }
+    }
+
+    internal static bool CanRead(string path) => Audio.Contains(Path.GetExtension(path));
+
     public bool EnqueueAutomatic(string path, string root, bool complete = false)
         => Consider(Path.GetFullPath(path), Path.GetFullPath(root), complete ? QuietAfterRename : QuietAfterCreate);
     internal void TickNow() => OnTick();

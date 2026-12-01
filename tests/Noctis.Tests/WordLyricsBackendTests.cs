@@ -106,6 +106,66 @@ public class WordLyricsBackendTests
         Assert.Equal(SongTimingStatus.Queued, worker.StatusFor(Path.GetFullPath(rig.Song)));
     }
 
+    [Fact]
+    public async Task ASongStillToBeTimed_IsExpectedWhileItSaysNothing_AndNotAfterItFailed()
+    {
+        // Owner #319: the lyrics page may centre only once WordLyrics could not give lyrics either.
+        using var rig = new Rig(outcome: "no_lyrics");
+        var waits = true;
+        using var worker = new Worker(rig.Work, () => [rig.Music], new(true, "Light", false, rig.App, ""), _ => { }, _ => { }, _ => { }, readiness: _ => true)
+        { WaitsForOnline = _ => waits };
+        var song = Path.GetFullPath(rig.Song);
+        Assert.False(worker.Expects(song));
+        worker.Ask(rig.Song);
+        Assert.Equal(SongTimingStatus.None, worker.StatusFor(song)); // the online sources go first: nothing is said
+        Assert.True(worker.Expects(song));
+        waits = false;                                              // they found nothing
+        worker.TickNow();
+        await Until(() => !worker.Expects(song));
+        Assert.True(worker.AutomaticBlocked(song));                 // tried and failed: not asked again for days
+    }
+
+    private sealed class ServiceHost(string data, string backend) : Noctis.Plugins.IPluginHost, Noctis.Plugins.IPluginSettings
+    {
+        internal bool TimePlayed = true;
+        public Noctis.Plugins.IPluginSettings Settings => this;
+        public string AppVersion => "1.7.4";
+        public string DataDirectory => data;
+        public Noctis.Plugins.INowPlaying NowPlaying => throw new NotSupportedException();
+        public Noctis.Plugins.IBeatSource Beat => throw new NotSupportedException();
+        public Noctis.Plugins.ISpectrumSource Spectrum => throw new NotSupportedException();
+        public void Log(string message) { }
+        public void RegisterVisualLayer(Noctis.Plugins.IVisualLayerProvider provider) { }
+        public string? GetString(string key) => key == "folder" ? backend : null;
+        public bool GetBool(string key, bool fallback = false) => key == "timePlayed" ? TimePlayed : fallback;
+        public double GetNumber(string key, double fallback = 0) => fallback;
+        public event EventHandler<string>? Changed { add { } remove { } }
+    }
+
+    [Fact]
+    public void ASongNotAskedForYet_IsExpectedOnlyWhenPlayingItWillAskForIt()
+    {
+        // Owner #319: the page may not centre in the moment before WordLyrics is asked, and must centre when it never will be.
+        using var rig = new Rig();
+        var host = new ServiceHost(rig.Work, rig.App);
+        var settings = new Noctis.Models.AppSettings();
+        using var service = new WordLyricsService(new FakeLibraryService(), () => settings);
+        var track = new Noctis.Models.Track { FilePath = rig.Song };
+        Assert.False(service.MayStillTime(track));               // not running
+        service.Start(host);
+        service.BackendReadyForTests = false;                    // not set up: it cannot deliver
+        Assert.False(service.MayStillTime(track));
+        service.BackendReadyForTests = true;
+        Assert.True(service.MayStillTime(track));
+        Assert.False(service.MayStillTime(new Noctis.Models.Track { FilePath = rig.Song, NoLyrics = true }));
+        Assert.False(service.MayStillTime(new Noctis.Models.Track { FilePath = Path.Combine(rig.Music, "gone.mp3") }));
+        host.TimePlayed = false;
+        Assert.False(service.MayStillTime(track));
+        host.TimePlayed = true;
+        service.SetIgnored(rig.Song, true);
+        Assert.False(service.MayStillTime(track));
+    }
+
     private const string OnlineTtml = "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"1.0\" end=\"2.0\"><span begin=\"1.0\" end=\"2.0\">word</span></p></div></body></tt>";
 
     [Theory]
