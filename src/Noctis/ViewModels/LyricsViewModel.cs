@@ -647,8 +647,36 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         else if (HasPendingWordTiming)
             IsNoLyricsCentered = false;
         else if (ShowSearchButton && !IsSearching)
-            IsNoLyricsCentered = true;
+            CentreWhenSettled();
         // Otherwise still looking: hold (a new song starts split, LoadLyricsForTrack).
+    }
+
+    /// <summary>Owner #318: between a search ending and its lines landing, "nothing found" is true for a moment (the found
+    /// timing clears the search flag before the search button, then fades the lines in). The page centres only if it is
+    /// still true after this long.</summary>
+    internal TimeSpan NoLyricsSettle { get; set; } = TimeSpan.FromMilliseconds(900);
+    private Avalonia.Threading.DispatcherTimer? _centreTimer;
+
+    private bool NothingToShow => _player.LyricsCenterWhenNoLyrics && _player.CurrentTrack != null && ShowSearchButton && !IsSearching
+        && !HasPendingWordTiming && LyricLines.Count == 0 && UnsyncedLines.Count == 0;
+
+    private void CentreWhenSettled()
+    {
+        if (IsNoLyricsCentered) return;
+        if (NoLyricsSettle <= TimeSpan.Zero) { IsNoLyricsCentered = true; return; }
+        if (_centreTimer is null)
+        {
+            _centreTimer = new Avalonia.Threading.DispatcherTimer();
+            _centreTimer.Tick += (_, _) =>
+            {
+                _centreTimer.Stop();
+                if (!_holdNoLyricsCentered && NothingToShow) IsNoLyricsCentered = true;
+            };
+        }
+        // Counted from the latest change.
+        _centreTimer.Stop();
+        _centreTimer.Interval = NoLyricsSettle;
+        _centreTimer.Start();
     }
 
     /// <summary>Status text for save operation feedback.</summary>

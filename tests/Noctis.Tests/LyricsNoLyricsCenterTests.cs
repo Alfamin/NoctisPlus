@@ -71,6 +71,7 @@ public class LyricsNoLyricsCenterTests : IDisposable
             ShowLyricsSearchDialog = _ => Task.CompletedTask,
             ExtraLyricsSources = Array.Empty<Services.Lyrics.OnlineLyricsSource>(),
         };
+        vm.NoLyricsSettle = TimeSpan.Zero; // tests read the page at once
         var history = new List<bool>();
         vm.PropertyChanged += (_, e) =>
         {
@@ -278,6 +279,30 @@ public class LyricsNoLyricsCenterTests : IDisposable
         await OpenAsync(rig, NewTrack());
         Assert.True(rig.Vm.IsNoLyricsCentered);
         Assert.Equal(new[] { true, false, true, false, true }, rig.History);
+    }
+
+    /// <summary>Owner #318: online timing is found for a song with no lyrics of its own. The search flag drops before
+    /// the search button, and the lines fade in later: the page must never visit the centre on the way.</summary>
+    [AvaloniaFact]
+    public async Task TimingFoundOnline_NeverCentersOnTheWay()
+    {
+        var gate = new TaskCompletionSource<LrcLibResult?>();
+        var rig = Mount(new StubLrcLib { GetImpl = () => gate.Task }, autoDownload: true);
+        rig.Vm.NoLyricsSettle = TimeSpan.FromMilliseconds(900);
+        var track = NewTrack();
+        rig.Player.CurrentTrack = track;
+        rig.Vm.EnsureLyricsForCurrentTrack();
+        await PumpUntilAsync(() => rig.Vm.IsSearching);
+
+        rig.Vm.ShowOnlineTiming(track, "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"00:01.000\" end=\"00:03.000\"><span begin=\"00:01.000\" end=\"00:02.000\">found </span><span begin=\"00:02.000\" end=\"00:03.000\">words</span></p></div></body></tt>", "test");
+        await PumpUntilAsync(() => rig.Vm.LyricLines.Count > 0);
+        var until = Environment.TickCount64 + 1200;
+        while (Environment.TickCount64 < until) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+        gate.TrySetResult(null);
+
+        Assert.NotEmpty(rig.Vm.LyricLines);
+        Assert.False(rig.Vm.IsNoLyricsCentered);
+        Assert.DoesNotContain(true, rig.History);
     }
 
     [AvaloniaFact]

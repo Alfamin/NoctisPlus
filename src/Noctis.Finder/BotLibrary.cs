@@ -317,7 +317,16 @@ internal sealed class BotLibrary : IChatFiles
         if (!_chats.Ready) return null;
         foreach (var bot in Bots) if (!Started(bot)) _ = SyncAsync(bot); // the first lookup of a session also reads what is new
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var song in Find(wanted, accepts))
+        var matches = Find(wanted, accepts);
+        // Owner #318: a file that arrived while nothing was listening (after a robot check) is not in the index yet. Before a
+        // bot is asked, the chats' newest files are read; four seconds at most.
+        if (matches.Count == 0 && output is not AskOnlyStream)
+        {
+            await Task.WhenAny(Task.WhenAll(Bots.Select(bot => SyncAsync(bot))), Task.Delay(TimeSpan.FromSeconds(4), ct)).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            matches = Find(wanted, accepts);
+        }
+        foreach (var song in matches)
         {
             ct.ThrowIfCancellationRequested();
             // An ask ahead only has to know the bot has it: nothing is sent and nothing is read.

@@ -177,7 +177,8 @@ public partial class PlayerViewModel
             while (left > TimeSpan.Zero)
             {
                 await Task.Delay(StandInWaitStep, wait.Token).ConfigureAwait(false);
-                if (MayStreamAhead()) left -= StandInWaitStep;
+                // Owner #318: nor while the bot's robot check waits for the user's tap.
+                if (MayStreamAhead() && FreeMusicFinder.BotCheck.Waiting is null) left -= StandInWaitStep;
             }
             Services.DebugLog.Write("Queue", $"a song to fetch got nothing in {StandInWait.TotalSeconds:0} s online: the queue goes on");
             wait.Cancel();

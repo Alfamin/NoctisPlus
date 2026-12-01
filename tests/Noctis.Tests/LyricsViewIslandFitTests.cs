@@ -41,6 +41,7 @@ public class LyricsViewIslandFitTests
         {
             ExtraLyricsSources = Array.Empty<Services.Lyrics.OnlineLyricsSource>(),
         };
+        vm.NoLyricsSettle = TimeSpan.Zero; // tests read the page at once
         player.CurrentTrack = new Track
         {
             Title = "Apna Friday Aayega",

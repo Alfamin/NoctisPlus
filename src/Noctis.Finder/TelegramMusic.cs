@@ -499,6 +499,7 @@ internal sealed class DeezLoadSource : IRacingMusicSource, IQualityMusicSource
         string? other=null; DateTimeOffset? otherSince=null;
         var asked=DateTimeOffset.UtcNow; var heard=false;
         var silent=_timings.Wait(ReplyTiming,SilentFirst,SilentMin,SilentLimit);
+        BotCheckRequest? robotCheck=null; var robotAsked=DateTimeOffset.UtcNow;
         while(DateTimeOffset.UtcNow<end)
         {
             ct.ThrowIfCancellationRequested();
@@ -513,13 +514,18 @@ internal sealed class DeezLoadSource : IRacingMusicSource, IQualityMusicSource
             // An earlier queue notice must not hide the matching file delivered later in the same history page.
             if (replies.FirstOrDefault(m => m.media is MessageMediaDocument { document: Document d } && Fits(request, d))
                 is { media: MessageMediaDocument { document: Document available } })
-            { BotPacing.Answered("deezload"); return available; }
+            { if(robotCheck is not null) BotCheck.Done(robotCheck); BotPacing.Answered("deezload"); return available; }
             foreach(var m in replies)
             {
                 if (BotText.QueuePosition(m.message) is { } position)
                     throw new SourceLimitException(Id, $"DeezLoad queue · #{position}", DateTimeOffset.UtcNow.AddMinutes(10));
-                // Owner #313: "are you a robot?" is the user's to answer, on a card inside Noctis.
-                if(BotCheck.Read(Id,Bot,m) is {} robot) throw BotCheck.Ask(robot);
+                // Owner #313/#318: "are you a robot?" is the user's to answer, on a card inside Noctis. This request stays
+                // and takes the song the bot sends after the tap.
+                if(BotCheck.Read(Id,Bot,m) is {} robot)
+                {
+                    if(robotCheck?.MessageId!=robot.MessageId) { robotCheck=robot; robotAsked=DateTimeOffset.UtcNow; BotCheck.Show(robot); }
+                    continue;
+                }
                 if(BotLimits.Read(Id,m.message??"",DateTimeOffset.UtcNow) is {} limited) throw limited;
                 if(BotJoin.Links(m,Bot) is {Count:>0} channels) throw BotJoin.Gate(Id,Bot,channels);
                 // Joined in Telegram itself: the bot greets this first message instead of answering it.
@@ -535,6 +541,12 @@ internal sealed class DeezLoadSource : IRacingMusicSource, IQualityMusicSource
                     if (status.Contains("position in the queue")) throw new SourceLimitException(Id,"DeezLoad has a queue delay; trying the other bot.",DateTimeOffset.UtcNow.AddMinutes(10));
                 }
                 if(Regex.IsMatch(m.message??"",@"cannot download|not available|not found",RegexOptions.IgnoreCase)) throw new TrackUnavailableException("DeezLoad could not supply this recording.");
+            }
+            if(robotCheck is not null && (ReferenceEquals(BotCheck.Dismissed,robotCheck) ||
+                ReferenceEquals(BotCheck.Waiting,robotCheck) && DateTimeOffset.UtcNow-robotAsked>=TimeSpan.FromMinutes(3)))
+            {
+                BotCheck.Done(robotCheck);
+                throw new SourceLimitException(Id,"DeezLoad's robot check was not confirmed.",DateTimeOffset.UtcNow.AddMinutes(2));
             }
             // The bot sent another recording (often the same song in a version of another length). The right one
             // still gets a minute, in case that file was a late answer to an earlier request; then the backup is

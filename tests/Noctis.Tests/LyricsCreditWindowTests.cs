@@ -48,6 +48,7 @@ public class LyricsCreditWindowTests : IDisposable
             ShowLyricsSearchDialog = s => { shown.Add(s); s.StopSearch(); return Task.CompletedTask; },
             ExtraLyricsSources = Array.Empty<Services.Lyrics.OnlineLyricsSource>(),
         };
+        vm.NoLyricsSettle = TimeSpan.Zero; // tests read the page at once
         vm.SetLyricsSurfaceVisible(true);
         return (vm, player, lrcLib, shown);
     }

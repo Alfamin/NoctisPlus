@@ -513,7 +513,7 @@
         </Panel>
         <!-- Owner #313: the Load bot's "are you a robot?": its own words, pressed only by the owner's tap. -->
         <Panel Name="BotCheckLayer" ZIndex="3" Margin="{Binding TopSafePadding}">
-            <views:MenuGlass VerticalAlignment="Top" HorizontalAlignment="Center" Margin="20,64,20,0" MaxWidth="360" CornerRadius="22"
+            <views:MenuGlass VerticalAlignment="Top" HorizontalAlignment="Center" Margin="20,64,20,0" MaxWidth="360" CornerRadius="24"
                              IsVisible="{Binding Player.BotCheckCard.IsShown, FallbackValue=False}">
                 <StackPanel Margin="18,12" Spacing="8">
                     <TextBlock Text="{Binding Player.BotCheckCard.Title, FallbackValue=''}" Foreground="{DynamicResource MenuGlassText}" FontSize="12" Opacity="0.6" />
@@ -522,7 +522,9 @@
                     <TextBlock Text="Didn't send, try again" Foreground="#FFB454" FontSize="12" IsVisible="{Binding Player.BotCheckCard.Failed, FallbackValue=False}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                         <Button Name="BotCheckClose" Classes="row" Content="Close" Command="{Binding Player.BotCheckCard.Dismiss}" />
-                        <Button Name="BotCheckConfirm" Classes="row" Content="Confirm" Command="{Binding Player.BotCheckCard.Confirm}" />
+                        <Button Name="BotCheckConfirm" Content="Confirm" Command="{Binding Player.BotCheckCard.Confirm}"
+                                Background="{DynamicResource AccentColorBrush}" Foreground="White" FontWeight="SemiBold"
+                                CornerRadius="999" Padding="22,10" />
                     </StackPanel>
                 </StackPanel>
             </views:MenuGlass>

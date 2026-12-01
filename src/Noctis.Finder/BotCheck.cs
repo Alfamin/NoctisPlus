@@ -51,11 +51,26 @@ internal static partial class BotCheck
     internal static BotCheckRequest? Waiting { get; private set; }
     internal static event Action? Changed;
 
-    /// <summary>What a download throws on such a question: the bot rests briefly, the other one is asked.</summary>
+    /// <summary>Puts <paramref name="check"/> on the card. The request that met it goes on waiting for its song.</summary>
+    internal static void Show(BotCheckRequest check)
+    {
+        (Waiting, Dismissed) = (check, null);
+        try { Changed?.Invoke(); } catch { /* the notice is best effort; the download carries on */ }
+    }
+
+    /// <summary>The check the user closed without confirming.</summary>
+    internal static BotCheckRequest? Dismissed { get; private set; }
+
+    internal static void Dismiss(BotCheckRequest check)
+    {
+        Dismissed = check;
+        Done(check);
+    }
+
+    /// <summary>What a settings check throws on such a question (it has no song to wait for).</summary>
     internal static SourceLimitException Ask(BotCheckRequest check)
     {
-        Waiting = check;
-        try { Changed?.Invoke(); } catch { /* the notice is best effort; the download carries on */ }
+        Show(check);
         return new SourceLimitException(check.Provider, check.Provider + Marker + "; tap Confirm in Noctis.",
             DateTimeOffset.UtcNow.AddMinutes(2));
     }
@@ -80,7 +95,7 @@ public sealed class BotCheckNotice : INotifyPropertyChanged, IDisposable
     {
         (_press, _onUi) = (press, onUi);
         Confirm = new Tap(() => Pending = PressAsync());
-        Dismiss = new Tap(() => { if (BotCheck.Waiting is { } check) BotCheck.Done(check); });
+        Dismiss = new Tap(() => { if (BotCheck.Waiting is { } check) BotCheck.Dismiss(check); });
         BotCheck.Changed += OnChanged;
     }
 
