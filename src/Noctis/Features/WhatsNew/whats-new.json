@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.9.0",
+      "added": [
+        { "icon": "PlaylistsIcon", "title": "Playlist folders", "line": "Sort your playlists into folders", "top": true },
+        { "icon": "LyricsIcon", "title": "Persian and Arabic lyrics", "line": "Right-to-left lines with their own font", "top": true },
+        { "icon": "PlayIcon", "title": "New mini player", "line": "The same controls in every style", "top": true },
+        { "icon": "PlayIcon", "title": "Music videos", "line": "Stream or save a song's video" },
+        { "icon": "RailSparkleIcon", "title": "Robot checks in Noctis", "line": "Confirm a bot's question on a card" },
+        { "icon": "NextIcon", "title": "Skip Silence", "line": "Songs start at their first sound" }
+      ],
+      "fixed": [
+        "The lyrics page no longer jumps between centre and side while it looks for lyrics",
+        "A song that cannot be fetched says so",
+        "Songs can be added to imported playlists",
+        "A song already in a bot's chat is not asked for again",
+        "Based on Noctis 1.7.4"
+      ]
+    },
+    {
       "version": "2.8.0",
       "added": [
         { "icon": "SearchIcon", "title": "Search by lyrics", "line": "Find a song by a line of its lyrics", "top": true },
