@@ -327,6 +327,60 @@ public class LyricsNoLyricsCenterTests : IDisposable
         Assert.Single(rig.History, centred => centred);
     }
 
+    /// <summary>Owner #320: "Retry scheduled" is not work going on: with no lyrics the page centres.</summary>
+    [AvaloniaFact]
+    public async Task RetryScheduled_Centers()
+    {
+        var rig = Mount();
+        rig.Vm.WordTimingStatusFor = _ => Noctis.Features.WordLyrics.SongTimingStatus.Retry;
+        rig.Vm.WordTimingMayCome = _ => true;
+        var track = NewTrack();
+        await OpenAsync(rig, track);
+        rig.Vm.OnlineTimingChanged(track, Services.Lyrics.OnlineTimingSearchState.Idle); // reads the status
+        await SettleAsync(rig.Vm);
+
+        Assert.True(rig.Vm.IsNoLyricsCentered);
+    }
+
+    /// <summary>Owner #320: "No match yet · Rechecking when downloaded" centres.</summary>
+    [AvaloniaFact]
+    public async Task RecheckWhenDownloaded_Centers()
+    {
+        var rig = Mount();
+        rig.Vm.NoLyricsSettle = TimeSpan.FromMilliseconds(100);
+        rig.Vm.WordTimingMayCome = _ => true; // the song still downloads
+        var track = NewTrack();
+        track.SourceType = SourceType.Navidrome; // not on disk yet
+        await OpenAsync(rig, track);
+        Assert.False(rig.Vm.CanTimeCurrentWords);
+        Assert.False(rig.Vm.IsNoLyricsCentered);
+
+        rig.Vm.OnlineTimingChanged(track, Services.Lyrics.OnlineTimingSearchState.Miss);
+        await PumpUntilAsync(() => rig.Vm.IsNoLyricsCentered);
+
+        Assert.True(rig.Vm.IsNoLyricsCentered);
+    }
+
+    /// <summary>Owner #320: a centred page is moved back by lyrics, not by automatic work starting later.</summary>
+    [AvaloniaFact]
+    public async Task OnceCentred_LaterAutomaticWork_DoesNotPullThePageBack()
+    {
+        var rig = Mount();
+        var status = Noctis.Features.WordLyrics.SongTimingStatus.None;
+        rig.Vm.WordTimingStatusFor = _ => status;
+        var track = NewTrack();
+        await OpenAsync(rig, track);
+        Assert.True(rig.Vm.IsNoLyricsCentered);
+
+        status = Noctis.Features.WordLyrics.SongTimingStatus.Processing;
+        rig.Vm.OnlineTimingChanged(track, Services.Lyrics.OnlineTimingSearchState.Idle);
+        await SettleAsync(rig.Vm);
+
+        Assert.True(rig.Vm.IsWordTimingProcessing);
+        Assert.True(rig.Vm.IsNoLyricsCentered);
+        Assert.Equal(new[] { true }, rig.History);
+    }
+
     [AvaloniaFact]
     public async Task RemoveLyrics_Centers()
     {

@@ -125,6 +125,19 @@ public class WordLyricsBackendTests
         Assert.True(worker.AutomaticBlocked(song));                 // tried and failed: not asked again for days
     }
 
+    [Fact]
+    public async Task ASongWaitingForALaterTry_IsNotExpected()
+    {
+        // Owner #320: "Retry scheduled" (here: the lyric provider refused) centres the lyrics page.
+        using var rig = new Rig(outcome: "network_error");
+        using var worker = new Worker(rig.Work, () => [rig.Music], new(true, "Light", false, rig.App, ""), _ => { }, _ => { }, _ => { }, readiness: _ => true);
+        var song = Path.GetFullPath(rig.Song);
+        worker.Ask(rig.Song);
+        Assert.True(worker.Expects(song));
+        await Until(() => worker.StatusFor(song) == SongTimingStatus.Retry);
+        Assert.False(worker.Expects(song));
+    }
+
     private sealed class ServiceHost(string data, string backend) : Noctis.Plugins.IPluginHost, Noctis.Plugins.IPluginSettings
     {
         internal bool TimePlayed = true;

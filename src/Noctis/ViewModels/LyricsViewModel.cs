@@ -643,10 +643,9 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             IsNoLyricsCentered = true;
         else if (LyricLines.Count > 0 || UnsyncedLines.Count > 0)
             IsNoLyricsCentered = false;
-        // Owner #317: word timing queued, running or waiting for the download may still bring lyrics.
-        else if (HasPendingWordTiming)
-            IsNoLyricsCentered = false;
-        else if (ShowSearchButton && !IsSearching)
+        // Owner #317: word timing at work may still bring lyrics. Owner #320: a page already centred stays so until
+        // lyrics land; only they move it back.
+        else if (!WordTimingWorking && ShowSearchButton && !IsSearching)
             CentreWhenSettled();
         // Otherwise still looking: hold (a new song starts split, LoadLyricsForTrack).
     }
@@ -660,10 +659,17 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
 
     /// <summary>Owner #319: <see cref="WordLyricsService.MayStillTime"/>, set with the service.</summary>
     internal Func<Track, bool>? WordTimingMayCome { get; set; }
-    private bool WordTimingStillToCome => _player.CurrentTrack is { } track && WordTimingMayCome?.Invoke(track) == true;
+    private bool WordTimingStillToCome => !RecheckingWhenDownloaded && _currentWordTimingStatus != SongTimingStatus.Retry
+        && _player.CurrentTrack is { } track && WordTimingMayCome?.Invoke(track) == true;
+    /// <summary>Owner #320: the status says work is going on or the user can act on it; "Retry scheduled" is neither.</summary>
+    private bool WordTimingWorking => IsOnlineTimingSearching || IsWaitingForDownload
+        || _currentWordTimingStatus is not (SongTimingStatus.None or SongTimingStatus.Retry);
+    /// <summary>Owner #320: "No match yet · Rechecking when downloaded" is not worth waiting for.</summary>
+    private bool RecheckingWhenDownloaded => !CanTimeCurrentWords
+        && _onlineTimingState is OnlineTimingSearchState.Miss or OnlineTimingSearchState.Unavailable;
 
     private bool NothingToShow => _player.LyricsCenterWhenNoLyrics && _player.CurrentTrack != null && ShowSearchButton && !IsSearching
-        && !HasPendingWordTiming && LyricLines.Count == 0 && UnsyncedLines.Count == 0;
+        && !WordTimingWorking && LyricLines.Count == 0 && UnsyncedLines.Count == 0;
 
     private void CentreWhenSettled()
     {
@@ -4543,9 +4549,11 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         _wordTiming = service;
         service.Changed += RefreshWordTiming;
         WordTimingMayCome = service.MayStillTime;
+        WordTimingStatusFor = service.StatusFor;
         RefreshWordTiming();
     }
     private SongTimingStatus _currentWordTimingStatus;
+    internal Func<string, SongTimingStatus>? WordTimingStatusFor { get; set; }
     private OnlineTimingSearchState _onlineTimingState;
     internal void OnlineTimingChanged(Track track, OnlineTimingSearchState state)
     {
@@ -4580,7 +4588,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     private void RefreshWordTiming()
     {
         var state = _player.CurrentTrack is { } track
-            ? _wordTiming?.StatusFor(track.FilePath) ?? SongTimingStatus.None : SongTimingStatus.None;
+            ? WordTimingStatusFor?.Invoke(track.FilePath) ?? SongTimingStatus.None : SongTimingStatus.None;
         _currentWordTimingStatus = state;
         OnPropertyChanged(nameof(HasPendingWordTiming));
         OnPropertyChanged(nameof(IsWordTimingProcessing));
