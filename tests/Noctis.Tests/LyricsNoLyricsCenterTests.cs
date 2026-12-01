@@ -453,6 +453,7 @@ public class LyricsNoLyricsCenterViewTests
         {
             ExtraLyricsSources = Array.Empty<Services.Lyrics.OnlineLyricsSource>(),
         };
+        vm.NoLyricsSettle = TimeSpan.Zero; // tests read the page at once (the real delay raced these on a slow machine)
         player.CurrentTrack = new Track
         {
             Title = "Instrumental",

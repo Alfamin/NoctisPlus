@@ -45,7 +45,8 @@ public class StreamedPlaylistAddTests
         public OnlineDownloadStatus StatusOf(OnlineSong song) => OnlineDownloadStatus.None;
         public event EventHandler? DownloadsChanged { add { } remove { } }
         public Task<string> DownloadAsync(IReadOnlyList<OnlineSong> songs, bool now, CancellationToken ct) => throw new NotSupportedException();
-        public IDownloadQueue Downloads => throw new NotSupportedException();
+        // Empty, not throwing: a search page left alive by an earlier test attaches whatever source is current.
+        public IDownloadQueue Downloads { get; } = new EmptyDownloadQueue();
         public void OpenArtist(OnlineArtist artist) { }
         public Task OpenAlbumAsync(OnlineAlbum album, CancellationToken ct) => Task.CompletedTask;
     }

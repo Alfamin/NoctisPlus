@@ -119,7 +119,7 @@ public class RecommendMenuTests
         public OnlineDownloadStatus StatusOf(OnlineSong song) => OnlineDownloadStatus.None;
         public event EventHandler? DownloadsChanged { add { } remove { } }
         public Task<string> DownloadAsync(IReadOnlyList<OnlineSong> songs, bool now, CancellationToken ct) => throw new NotSupportedException();
-        public IDownloadQueue Downloads => throw new NotSupportedException();
+        public IDownloadQueue Downloads { get; } = new EmptyDownloadQueue(); // may be read by a page an earlier test left alive
         public void OpenArtist(OnlineArtist artist) { }
         public Task OpenAlbumAsync(OnlineAlbum album, CancellationToken ct) => Task.CompletedTask;
     }

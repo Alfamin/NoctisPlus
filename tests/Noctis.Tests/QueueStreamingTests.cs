@@ -105,7 +105,7 @@ public class QueueStreamingTests
             if (FinishDownloads) DownloadsChanged?.Invoke(this, EventArgs.Empty);
             return Task.FromResult("Downloading.");
         }
-        public IDownloadQueue Downloads => throw new NotSupportedException();
+        public IDownloadQueue Downloads { get; } = new EmptyDownloadQueue(); // may be read by a page an earlier test left alive
         internal readonly List<string> Cancelled = [];
         public bool CancelQueued(OnlineSong song) { lock (Cancelled) Cancelled.Add(song.Id); return true; }
         internal readonly List<string> AskedAhead = [];

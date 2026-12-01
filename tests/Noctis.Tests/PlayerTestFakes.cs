@@ -1,3 +1,4 @@
+using Noctis.Services.Search;
 using Noctis.Models;
 using Noctis.Services;
 
@@ -401,3 +402,17 @@ internal sealed class FakeHistoryLog : IPlayHistoryService
 }
 
 #pragma warning restore CS0067
+
+/// <summary>An online source's download list with nothing on it.</summary>
+internal sealed class EmptyDownloadQueue : IDownloadQueue
+{
+    public IReadOnlyList<DownloadEntry> Snapshot() => [];
+    public bool IsPaused => false;
+    public event EventHandler? Changed { add { } remove { } }
+    public void SetPaused(bool paused) { }
+    public void RetryFailed() { }
+    public void StartHeld() { }
+    public void Clear() { }
+    public void DownloadNext(DownloadEntry entry) { }
+    public void Remove(DownloadEntry entry) { }
+}
