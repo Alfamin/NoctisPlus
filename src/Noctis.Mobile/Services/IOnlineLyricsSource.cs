@@ -120,7 +120,7 @@ public sealed class LrcLibOnlineLyricsSource : IOnlineLyricsSource
 
                 if (_access.IsOffline) return null; // cached lyrics above still work; no deliberate-offline error
                 var result = await LrcLibLookup.FetchAsync(_lrcLib, track.Artist ?? string.Empty, track.Title,
-                    track.Duration.TotalSeconds, timeout.Token);
+                    track.Duration.TotalSeconds, timeout.Token, track.AlbumArtist);
                 if (result is { Instrumental: true })
                 {
                     Write(instrumental, string.Empty);
