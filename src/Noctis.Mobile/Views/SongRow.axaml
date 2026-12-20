@@ -44,11 +44,12 @@
                 <PathIcon Grid.Column="3" Name="RemoteIndicator" Data="{DynamicResource SetIconDownload}" Width="12" Height="12" Margin="6,0,0,0" IsVisible="{Binding IsPendingStream}" />
             </Grid>
         </StackPanel>
-        <Button Grid.Column="2" Name="MoreButton" Classes="icon" Width="36" Height="36"
+        <Button Grid.Column="2" Name="MoreButton" Classes="icon" Margin="-4"
                 IsVisible="{Binding $parent[views:SongRow].IsMenuVisible}"
                 Command="{Binding $parent[views:SongRow].MenuCommand}"
                 CommandParameter="{Binding}">
-            <!-- Button.icon's 24 box, as every other row's ⋯ (album, artist, queue). -->
+            <!-- Button.icon's 24 box, as every other row's ⋯ (album, artist, queue); the full 44 dp
+                 touch target, the negative margin keeping the row's old 36 dp footprint. -->
             <PathIcon Data="{DynamicResource PhMore}" />
         </Button>
     </Grid>

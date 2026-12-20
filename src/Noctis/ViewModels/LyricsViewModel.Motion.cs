@@ -29,6 +29,8 @@ public partial class LyricsViewModel
     {
         IsAutoFollowPaused = false;
         _windowHeldUntil = 0;
-        ResetNativeMotion();
+        if (position.TotalMilliseconds != _dragTargetMs) ResetNativeMotion();
+        _dragTargetMs = double.NaN;
+        _seekFloor.Set(position.TotalMilliseconds);
     }
 }

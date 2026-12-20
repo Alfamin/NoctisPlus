@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -19,9 +20,10 @@ using Xunit;
 namespace Noctis.Tests;
 
 /// <summary>
-/// Discord (vari), mini player: the Pill and Sleeve designs carry the classic card's Shuffle and
-/// Repeat toggles (same commands, glyphs, accent "on" state and names) at every size they fit,
-/// and on a Pill too narrow for five buttons the toggles step aside.
+/// Mini player design B (owner 12-10): Heart, Shuffle and Repeat moved off every form into the
+/// "…" menu's top row (same commands, glyphs, accent "on" state and names as the
+/// classic card's toggles, Discord vari), and the designs' transport row is previous / play /
+/// next, inside the card at every size.
 /// </summary>
 [Collection("MetadataServiceStatics")]
 public class MiniPlayerDesignTogglesTests
@@ -226,9 +228,64 @@ public class MiniPlayerDesignTogglesTests
         finally { rig.Win.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("Pill")]
+    [InlineData("Sleeve")]
+    [InlineData("Classic")]
+    public async Task MenuTopRow_HasHeartShuffleRepeat_WiredToThePlayer_WithNames(string design)
+    {
+        AccessibleNames.Install();
+        var rig = Open(Tracks(4), ended: 0, keepPlayed: false, design: design);
+        try
+        {
+            await PumpFor(400);
+            var popup = rig.Win.FindControl<Avalonia.Controls.Primitives.Popup>("MorePopup")!;
+            var row = ((Control)popup.Child!).GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>().Single(g => g.Name == "MenuQuickRow");
+            var quick = row.Children.OfType<Button>().ToList();
+            Assert.Equal(6, quick.Count);
+            var heart = quick[0];
+            var shuffle = quick[1];
+            var repeat = quick[2];
+            Assert.Same(rig.Player.ToggleCurrentTrackFavoriteCommand, heart.Command);
+            Assert.Same(rig.Player.ToggleShuffleCommand, shuffle.Command);
+            Assert.Same(rig.Player.CycleRepeatCommand, repeat.Command);
+            Assert.Same(rig.Vm.ToggleLyricsFormCommand, quick[3].Command);
+            Assert.Same(rig.Vm.ToggleQueueDrawerCommand, quick[4].Command);
+            Assert.Same(rig.Vm.ToggleSearchDrawerCommand, quick[5].Command);
+            string? NameOf(Control c) => ControlAutomationPeer.CreatePeerForElement(c).GetName();
+            Assert.Equal(Loc.T("MiniPlayer.ShuffleTip"), NameOf(shuffle));
+            Assert.Equal(rig.Player.RepeatModeTip, NameOf(repeat)); // GitHub #144: names the mode
+            Assert.All(quick, b => Assert.False(string.IsNullOrWhiteSpace(NameOf(b))));
+
+            // The lit glyph is the accent one, as on the classic card.
+            IBrush? Lit(Button b) => b.GetLogicalDescendants().OfType<Viewbox>().Single(v => v.IsVisible)
+                .GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Fill;
+            var off = Lit(shuffle);
+            shuffle.Command!.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(rig.Player.IsShuffleEnabled);
+            Assert.NotEqual(off, Lit(shuffle));
+
+            var repeatOff = Lit(repeat);
+            var glyphs = new List<Geometry?>();
+            foreach (var mode in new[] { RepeatMode.All, RepeatMode.One, RepeatMode.Off })
+            {
+                repeat.Command!.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(mode, rig.Player.RepeatMode);
+                glyphs.Add(repeat.GetLogicalDescendants().OfType<Viewbox>().Single(v => v.IsVisible)
+                    .GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data);
+                if (mode != RepeatMode.Off) Assert.NotEqual(repeatOff, Lit(repeat));
+            }
+            Assert.NotEqual(glyphs[0], glyphs[1]); // Repeat One has its own glyph
+            Assert.Equal(repeatOff, Lit(repeat));
+        }
+        finally { rig.Win.Close(); }
+    }
+
     /// <summary>
-    /// Real-Skia renders for eyeballing: Pill and Sleeve with the toggles off, then Shuffle on and
-    /// Repeat One. Explicit only: runs when NOCTIS_TEST_SKIA=1 and NOCTIS_QUEUE_MINI_SHOTS_DIR
+    /// Real-Skia renders for eyeballing: Pill and Sleeve, then with Shuffle on and Repeat One (the
+    /// toggles live in the menu since 12-10; the renders show the cards are unchanged by them). Explicit only: runs when NOCTIS_TEST_SKIA=1 and NOCTIS_QUEUE_MINI_SHOTS_DIR
     /// names the folder.
     /// </summary>
     [AvaloniaFact]
@@ -242,7 +299,7 @@ public class MiniPlayerDesignTogglesTests
         var names = new[] { "Midnight City", "Dreams", "Blue Monday", "Heroes", "Teardrop", "Nightcall", "Strobe", "Intro" };
         List<Track> Named() => names.Select(n => new Track { Title = n, Artist = "Various", FilePath = $@"C:\{n}.flac" }).ToList();
 
-        foreach (var (design, w, h) in new[] { ("Pill", 360.0, 140.0), ("Sleeve", 340.0, 372.0), ("Pill", 520.0, 140.0), ("Sleeve", 460.0, 420.0) })
+        foreach (var (design, w, h) in new[] { ("Pill", 380.0, 84.0), ("Sleeve", 340.0, 344.0), ("Pill", 520.0, 84.0), ("Sleeve", 460.0, 420.0) })
         {
             var rig = Open(Named(), ended: 0, keepPlayed: false, design: design, width: w, height: h);
             try

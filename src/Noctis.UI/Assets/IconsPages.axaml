@@ -20,6 +20,9 @@
          (the horizontal pair, MenuLineConvert, is Convert) -->
     <StreamGeometry x:Key="PageLineSwapSource">M8 19.5V4.5M4.5 8L8 4.5L11.5 8M16 4.5v15M12.5 16l3.5 3.5l3.5-3.5</StreamGeometry>
 
+    <!-- Wrong video? (lyrics page, the round button beside the Audio / Video switch): a question mark -->
+    <StreamGeometry x:Key="PageLineQuestion">M9 9.2a3 3 0 1 1 4.3 2.7c-.8.4-1.3 1.2-1.3 2.1v.6M12 18h.01</StreamGeometry>
+
     <!-- Follow / jump back to the current line: a locate crosshair -->
     <!-- Noctis Plus: sound bars on the lyrics "Sync" pill. -->
     <StreamGeometry x:Key="PageLineSync">M4 10v4M8 6.5v11M12 9v6M16 4v16M20 9.5v5</StreamGeometry>

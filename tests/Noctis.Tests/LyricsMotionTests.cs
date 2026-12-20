@@ -72,35 +72,44 @@ public class LyricsMotionTests
     }
 
     /// <summary>
-    /// Tempo: a line held under ~0.8 s (rap) glides on the stiff spring Apple used for its
-    /// 0.6 s Godzilla line (99% in ~290 ms measured), a line held 4 s or more on the soft
-    /// one, the base spring in between — and none of them drifts back visibly.
+    /// The room before a line picks its spring (Apple Music, iPhone, 12-07): a line whose
+    /// first word follows within ~650 ms of the list setting off glides on the quick spring
+    /// (10 to 90% in 218 ms, 99% at 387 ms measured), one with 1050 ms or more on the soft
+    /// base spring (286 ms), blended in between, and neither drifts back visibly. Before, an
+    /// ordinary 2 s line ran on the soft curve and a long one on a slower curve than Apple
+    /// uses at all.
     /// </summary>
     [Fact]
-    public void ForHold_FastLinesLandQuickly_SlowLinesGlideSoftly_NoneOvershoots()
+    public void ForRoom_CloseLinesLandQuickly_LinesWithRoomGlideSoftly_NoneOvershoots()
     {
-        var fast = Noctis.Helpers.LineMotion.ForHold(600);
-        var mid = Noctis.Helpers.LineMotion.ForHold(2000);
-        var slow = Noctis.Helpers.LineMotion.ForHold(5000);
-        Assert.Equal(Noctis.Helpers.LineMotion.FastSpring, fast);
-        Assert.Equal(Noctis.Helpers.LineMotion.BaseSpring, mid);
-        Assert.Equal(Noctis.Helpers.LineMotion.SlowSpring, slow);
-        Assert.Equal(Noctis.Helpers.LineMotion.BaseSpring, Noctis.Helpers.LineMotion.ForHold(double.NaN));
+        var close = Noctis.Helpers.LineMotion.ForRoom(200);
+        var mid = Noctis.Helpers.LineMotion.ForRoom(850);
+        var wide = Noctis.Helpers.LineMotion.ForRoom(1500);
+        Assert.Equal(new LineSpring(0.90, 13.25), Noctis.Helpers.LineMotion.QuickSpring);
+        Assert.Equal(Noctis.Helpers.LineMotion.QuickSpring, close);
+        Assert.Equal(Noctis.Helpers.LineMotion.QuickSpring, Noctis.Helpers.LineMotion.ForRoom(0));
+        Assert.Equal(Noctis.Helpers.LineMotion.QuickSpring, Noctis.Helpers.LineMotion.ForRoom(Noctis.Helpers.LineMotion.CloseRoomMs));
+        Assert.Equal(Noctis.Helpers.LineMotion.BaseSpring, wide);
+        Assert.Equal(Noctis.Helpers.LineMotion.BaseSpring, Noctis.Helpers.LineMotion.ForRoom(Noctis.Helpers.LineMotion.WideRoomMs));
+        // Line-timed lyrics: each line lasts until the next, so there is no room.
+        Assert.Equal(Noctis.Helpers.LineMotion.QuickSpring, Noctis.Helpers.LineMotion.ForRoom(double.NaN));
 
-        Assert.InRange(fast.TimeToReachMs(0.99), 250, 360);
-        Assert.InRange(mid.TimeToReachMs(0.99), 420, 520);
-        Assert.InRange(slow.TimeToReachMs(0.99), 540, 650);
+        double Rise(LineSpring spring) => spring.TimeToReachMs(0.90) - spring.TimeToReachMs(0.10);
+        Assert.InRange(Rise(close), 218 - 8, 218 + 8);
+        Assert.InRange(Rise(wide), 286 - 8, 286 + 8);
+        Assert.InRange(Rise(mid), Rise(close) + 15, Rise(wide) - 15);
+        Assert.InRange(close.TimeToReachMs(0.99), 387 - 20, 387 + 20);
 
-        // Monotone in between: a longer hold never lands sooner.
+        // Monotone in between: more room never lands sooner.
         var prev = 0.0;
-        for (var hold = 500; hold <= 6000; hold += 100)
+        for (var room = 0; room <= 2000; room += 50)
         {
-            var t99 = Noctis.Helpers.LineMotion.ForHold(hold).TimeToReachMs(0.99);
-            Assert.True(t99 >= prev, $"hold {hold}: 99% at {t99} ms, sooner than {prev} ms");
+            var t99 = Noctis.Helpers.LineMotion.ForRoom(room).TimeToReachMs(0.99);
+            Assert.True(t99 >= prev, $"room {room}: 99% at {t99} ms, sooner than {prev} ms");
             prev = t99;
         }
 
-        foreach (var spring in new[] { fast, mid, slow, Noctis.Helpers.LineMotion.ForHold(1200), Noctis.Helpers.LineMotion.ForHold(3000) })
+        foreach (var spring in new[] { close, mid, wide, Noctis.Helpers.LineMotion.ForRoom(750), Noctis.Helpers.LineMotion.ForRoom(950) })
         {
             var peak = Enumerable.Range(0, 2000).Max(ms => spring.Step(ms / 1000.0));
             Assert.True(peak < 1.006, $"ζ{spring.Zeta} ωn{spring.NaturalFrequency}: overshoot {(peak - 1) * 100:0.00}%");
@@ -113,7 +122,7 @@ public class LyricsMotionTests
     public void ScrollLead_LetsTheLineLandBeforeTheVoice()
     {
         Assert.Equal(700, Noctis.Helpers.LineMotion.ScrollLeadMs);
-        Assert.True(Noctis.Helpers.LineMotion.SlowSpring.TimeToReachMs(0.95) < Noctis.Helpers.LineMotion.ScrollLeadMs);
+        Assert.True(Noctis.Helpers.LineMotion.QuickSpring.TimeToReachMs(0.99) < Noctis.Helpers.LineMotion.ScrollLeadMs);
         Assert.True(Noctis.Helpers.LineMotion.BaseSpring.TimeToReachMs(0.99) < Noctis.Helpers.LineMotion.ScrollLeadMs);
     }
 

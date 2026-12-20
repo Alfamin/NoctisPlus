@@ -67,7 +67,7 @@ public partial class AlbumDetailViewModel
     /// on an album you have some songs of; only a playlist's songs join Songs.</summary>
     private List<Track> PlaybackList(IEnumerable<Track> owned)
     {
-        var list = InAlbumOrder(owned);
+        var list = InAlbumOrder(Album, owned);
         if (!Streams) return list;
         foreach (var row in CatalogMissing.OrderBy(r => r.Rank))
         {

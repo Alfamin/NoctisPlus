@@ -98,3 +98,7 @@ telegram-app.dat
 
 # Private Android build inputs (Music Finder Telegram app pair)
 src/Noctis.Android/private/
+__pycache__/
+
+# Test runs with --blame-hang leave crash dumps here.
+TestResults/

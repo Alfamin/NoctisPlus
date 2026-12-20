@@ -892,6 +892,10 @@ public partial class SettingsView : UserControl
             case nameof(SettingsViewModel.SettingShortcutRequest):
                 Dispatcher.UIThread.Post(ApplySettingShortcut, DispatcherPriority.Loaded);
                 break;
+            // The lyrics page's island ⋯ ▸ Lyrics background settings (the tab switch came first).
+            case nameof(SettingsViewModel.LyricsBackgroundScrollRequest):
+                ScrollToLyricsBackground();
+                break;
             case nameof(SettingsViewModel.MediaFoldersScrollRequest):
             case nameof(SettingsViewModel.SelectedSettingsTab):
                 if (_trackedViewModel is { } selected)

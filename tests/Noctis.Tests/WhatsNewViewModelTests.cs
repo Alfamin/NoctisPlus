@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Noctis.Models;
 using Noctis.Services;
 using Noctis.ViewModels;
@@ -69,7 +71,7 @@ public class WhatsNewViewModelTests : IDisposable
         Assert.True(vm.IsLoaded);
         Assert.False(vm.IsUnavailable);
         Assert.Equal(new[] { "v1.7.2" }, source.Calls);
-        Assert.Equal(new[] { ReleaseNoteKind.Added, ReleaseNoteKind.Improved, ReleaseNoteKind.Fixed }, vm.Sections.Select(s => s.Kind));
+        Assert.Equal(new[] { ReleaseNoteKind.Fixed, ReleaseNoteKind.Added, ReleaseNoteKind.Improved }, vm.Sections.Select(s => s.Kind));
         Assert.True(vm.HasSubtitle);
         Assert.Contains("2026", vm.Subtitle);
         Assert.Equal("Noctis 1.7.2", vm.TitleVersion);

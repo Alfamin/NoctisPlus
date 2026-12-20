@@ -9,8 +9,9 @@ namespace Noctis.Services;
 /// The session log lived only in memory, so the one session whose log actually
 /// mattered — the one that crashed — was exactly the one whose log vanished on
 /// restart. Every line <see cref="DebugLog"/> accepts is appended to session.log
-/// in the app data folder, flushed per line so the tail is on disk when the
-/// process dies without warning. A clean exit stamps a marker and deletes the
+/// in the app data folder by a background writer that flushes after every batch, so the
+/// tail is on disk milliseconds later and a logging thread (the UI thread, an audio
+/// thread) never waits for the disk; fatal and exit paths drain it first. A clean exit stamps a marker and deletes the
 /// file, so a session.log found at the NEXT startup means the previous run died:
 /// managed crashes are stamped by <see cref="MarkFatal"/> before the exception
 /// is logged, and a file with neither marker means the process was killed
@@ -73,7 +74,10 @@ public static class CrashJournal
     private const int SurfacedLines = 400;
 
     private static readonly object Lock = new();
-    private static StreamWriter? _writer;
+    private static BackgroundLineWriter? _writer;
+
+    /// <summary>How long the fatal and exit paths wait for queued lines to reach the disk.</summary>
+    private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(3);
     private static string? _dataRoot;
     private static int _streamed;
     private static bool _capNoticeWritten;
@@ -144,7 +148,7 @@ public static class CrashJournal
                     try { stream = new FileStream(sessionPath, FileMode.Create, FileAccess.Write, FileShare.Read); }
                     catch (IOException) when (attempt < 20) { Thread.Sleep(150); }
                 }
-                _writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
+                _writer = new BackgroundLineWriter(stream, Encoding.UTF8, "Noctis session log");
                 CaptureNativeErrors(dataRoot);
             }
             catch
@@ -217,9 +221,19 @@ public static class CrashJournal
     {
         lock (Lock)
         {
-            try { _writer?.WriteLine(FatalMarkerPrefix + source + " ==="); }
-            catch { /* the exception itself still reaches crash.log */ }
+            _writer?.Enqueue(FatalMarkerPrefix + source + " ===");
         }
+    }
+
+    /// <summary>
+    /// Waits (bounded) until every line logged so far is on disk. The fatal handlers call
+    /// it after logging the exception, as the process may end right after.
+    /// </summary>
+    public static void Flush()
+    {
+        BackgroundLineWriter? writer;
+        lock (Lock) writer = _writer;
+        writer?.Drain(DrainTimeout);
     }
 
     /// <summary>
@@ -245,9 +259,10 @@ public static class CrashJournal
             if (_writer == null) return;
             try
             {
-                _writer.WriteLine(CleanMarker);
-                _writer.Dispose();
-                if (_dataRoot != null)
+                _writer.Enqueue(CleanMarker);
+                // Not closed in time (a stalled disk): the file stays open and the marker,
+                // once written, still makes the next launch discard it.
+                if (_writer.Close(DrainTimeout) && _dataRoot != null)
                 {
                     KeepCopy(Path.Combine(_dataRoot, SessionFileName));
                     File.Delete(Path.Combine(_dataRoot, SessionFileName));
@@ -349,13 +364,13 @@ public static class CrashJournal
             {
                 if (_capNoticeWritten) return;
                 _capNoticeWritten = true;
-                try { _writer.WriteLine($"(session file line cap of {MaxStreamedLines} reached — further lines are memory-only)"); }
-                catch { }
+                _writer.Enqueue($"(session file line cap of {MaxStreamedLines} reached — further lines are memory-only)");
                 return;
             }
             _streamed++;
-            try { _writer.WriteLine(line); }
-            catch { _writer = null; /* disk went away; stay memory-only */ }
+            // Queued, not written here: the caller may be the UI thread or an audio thread.
+            // A write error makes the writer drop later lines (memory-only, as before).
+            _writer.Enqueue(line);
         }
     }
 
@@ -364,14 +379,9 @@ public static class CrashJournal
         lock (Lock)
         {
             if (_writer == null) return;
-            try
-            {
-                _writer.Flush();
-                _writer.BaseStream.SetLength(0);
-                _streamed = 0;
-                _capNoticeWritten = false;
-            }
-            catch { }
+            _writer.EnqueueTruncate();
+            _streamed = 0;
+            _capNoticeWritten = false;
         }
     }
 

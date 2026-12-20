@@ -142,7 +142,7 @@
                                       IsVisible="{Binding !Player.IsShuffleLit}" />
                             <PathIcon Data="{StaticResource ShuffleIcon}" Width="15" Height="15"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Foreground="{DynamicResource AccentColorBrush}"
+                                      Foreground="{DynamicResource AccentTextExactBrush}"
                                       IsVisible="{Binding Player.IsShuffleLit}" />
                         </Panel>
                     </Button>
@@ -163,11 +163,11 @@
                                       IsVisible="{Binding Player.RepeatMode, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:RepeatMode.Off}}" />
                             <PathIcon Data="{StaticResource RepeatAllIcon}" Width="15" Height="15"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Foreground="{DynamicResource AccentColorBrush}"
+                                      Foreground="{DynamicResource AccentTextExactBrush}"
                                       IsVisible="{Binding Player.RepeatMode, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:RepeatMode.All}}" />
                             <PathIcon Data="{StaticResource RepeatOneIcon}" Width="15" Height="15"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Foreground="{DynamicResource AccentColorBrush}"
+                                      Foreground="{DynamicResource AccentTextExactBrush}"
                                       IsVisible="{Binding Player.RepeatMode, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:RepeatMode.One}}" />
                         </Panel>
                     </Button>
