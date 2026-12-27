@@ -68,7 +68,7 @@ public partial class PlaylistViewModel : ViewModelBase, ILocalSearchable, IDispo
         get
         {
             var count = _importedEntries is not null ? Rows.Count : TrackCount + CatalogMissingCount;
-            return Noctis.Localization.Loc.Plural("Count.Tracks", count);
+            return Noctis.Localization.Loc.Plural(_importedEntries is not null || CatalogMissingCount > 0 ? "Count.Tracks" : "Count.Songs", count);
         }
     }
     [ObservableProperty] private string _totalDuration = "";

@@ -29,6 +29,7 @@
         <conv:LyricVoiceToAlignmentConverter x:Key="VoiceAlign"/>
         <conv:NativeLyricAlignmentConverter x:Key="NativeVoiceAlign"/>
         <conv:WordFlowDirectionConverter x:Key="WordFlow"/>
+        <conv:InterludeDotOpacityConverter x:Key="InterludeDot"/>
         <conv:LyricLineAlignmentConverter x:Key="LyricLineAlign"/>
         <conv:LyricLineTextAlignmentConverter x:Key="LyricLineTextAlign"/>
         <conv:LyricLineFlowDirectionConverter x:Key="LyricLineFlow"/>

@@ -365,7 +365,7 @@ public partial class PlaybackBarView : UserControl
     /// </summary>
     private void ApplyVolumeCapsuleFill(Color? islandSurface)
     {
-        if (islandSurface is not { } surface || IslandGlass.EffectiveGlassActive)
+        if (islandSurface is not { } surface || VolumeFlyoutContent.EffectiveGlassActive)
         {
             if (InheritedIslandBrush("IslandBackground") is { } themed) VolumeFlyoutContent.Background = themed;
             return;

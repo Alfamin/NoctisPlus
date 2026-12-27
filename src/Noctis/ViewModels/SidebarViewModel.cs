@@ -900,7 +900,9 @@ public partial class SidebarViewModel : ViewModelBase
                 if (t != null) totalDuration += t.Duration;
             }
         }
-        item.MetaText = $"{Loc.Plural("Count.Songs", item.TrackCount)} · {Localization.DurationText.PlaylistLength(totalDuration)}";
+        item.MetaText = imported is not null
+            ? $"{Loc.Plural("Count.Tracks", item.TrackCount)} · {Helpers.DurationText.Total(totalDuration)}"
+            : $"{Loc.Plural("Count.Songs", item.TrackCount)} · {Localization.DurationText.PlaylistLength(totalDuration)}";
 
         // Resolve up to 4 unique album arts for collage thumbnail
         if (string.IsNullOrEmpty(pl.CoverArtPath))
