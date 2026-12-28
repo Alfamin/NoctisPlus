@@ -465,7 +465,9 @@ public class WordLyricsBackendTests
         { WaitsForOnline = p => { lock (asked) asked.Add(p); return true; } };
         Assert.Equal(1, worker.AskMany([rig.Song]));   // Time library: pressed by hand, still online first
         worker.TickNow();
-        Assert.Contains(asked, p => string.Equals(p, Path.GetFullPath(rig.Song), StringComparison.OrdinalIgnoreCase));
+        // AskMany schedules its own tick too (as Restart below): this one does nothing while that one is in flight.
+        Assert.True(SpinWait.SpinUntil(() => { lock (asked) return asked.Count > 0; }, 3000), "the online sources were never asked");
+        lock (asked) Assert.Contains(asked, p => string.Equals(p, Path.GetFullPath(rig.Song), StringComparison.OrdinalIgnoreCase));
         Assert.Equal(1, worker.WaitingCount);                                 // kept in line, not started
         Assert.Equal(SongTimingStatus.None, worker.StatusFor(rig.Song));     // and says nothing while the sources answer
         lock (asked) asked.Clear();

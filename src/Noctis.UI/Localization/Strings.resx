@@ -3687,6 +3687,7 @@ The lines and their timings are dropped and an empty lyrics box opens for your o
   <data name="Home.ConnectTelegram" xml:space="preserve"><value>Connect Telegram</value><comment>Text in HomeView.axaml</comment></data>
   <data name="Home.SetUpWordLyrics" xml:space="preserve"><value>Word lyrics · 1.3 GB</value><comment>Text in HomeView.axaml</comment></data>
   <data name="Lyrics.Sync" xml:space="preserve"><value>Sync</value><comment>Pill that brings the lyrics back to the current line after a manual scroll (LyricsView, LyricsPanelView)</comment></data>
+  <data name="Lyrics.SourceCredit" xml:space="preserve"><value>Lyrics from {0}</value><comment>Lyrics page credit under found lyrics; {0} = the source, e.g. LRCLIB</comment></data>
   <data name="Lyrics.OnlineTimingCredit" xml:space="preserve"><value>Word timing from {0}</value><comment>Lyrics page credit under a song's automatic online word timing; {0} = lrc.red, Unison or Kugou</comment></data>
   <data name="Lyrics.TimeWithWordLyrics" xml:space="preserve"><value>Time with WordLyrics</value><comment>Lyrics credit menu: times this song with WordLyrics now (the online timing stays until it is done)</comment></data>
   <data name="Lyrics.FindOnlineTiming" xml:space="preserve"><value>Find online word timing</value><comment>Lyrics credit menu under WordLyrics' timing: looks the song up on lrc.red, Unison and Kugou; found = shown, WordLyrics' stays a choice</comment></data>

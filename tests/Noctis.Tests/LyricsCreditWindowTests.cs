@@ -103,6 +103,106 @@ public class LyricsCreditWindowTests : IDisposable
         Assert.Equal(window.TimingChoices.Count > 0, window.HasTimingChoices);
     }
 
+    private const string Ttml = "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"1.0\" end=\"2.0\"><span begin=\"1.0\" end=\"1.5\">one</span> <span begin=\"1.5\" end=\"2.0\">two</span></p></div></body></tt>";
+
+    private Track TimedTrack()
+    {
+        var track = NewTrack();
+        File.WriteAllText(track.FilePath, "audio");
+        File.WriteAllText(Path.ChangeExtension(track.FilePath, ".ttml"), Services.Lyrics.OnlineTimingSidecar.Mark(Ttml, Services.Lyrics.WordTimingSource.Kugou, 0)!);
+        File.WriteAllText(Path.ChangeExtension(track.FilePath, ".elrc"), "[00:01.00]<00:01.00>one <00:01.50>two<00:02.00>");
+        return track;
+    }
+
+    [AvaloniaFact]
+    public async Task SwitchingTheTiming_NamesTheNewOne_AndGoesBackAndForth()
+    {
+        // Owner #324: the same words from both sources: the lines stay, and so did the old credit; every later pick was refused.
+        var keep = Services.Lyrics.OnlineTimingAside.Folder;
+        Services.Lyrics.OnlineTimingAside.Folder = Path.Combine(_dir, "kept");
+        try
+        {
+            var rig = Mount();
+            rig.Player.CurrentTrack = TimedTrack();
+            rig.Vm.EnsureLyricsForCurrentTrack();
+            await PumpUntilAsync(() => rig.Vm.CreditShowsOnline);
+            Assert.Contains("Kugou", rig.Vm.LyricsCreditText);
+            for (var turn = 0; turn < 3; turn++)
+            {
+                rig.Vm.UseWordLyricsTimingCommand.Execute(null);
+                await PumpUntilAsync(() => rig.Vm.CreditShowsWordLyrics);
+                Assert.Contains("WordLyrics", rig.Vm.LyricsCreditText);
+                Assert.True(rig.Vm.HasCreditChoice);
+                Assert.True(rig.Vm.HasCreditOnline);
+
+                rig.Vm.UseOnlineTimingCommand.Execute(null);
+                await PumpUntilAsync(() => rig.Vm.CreditShowsOnline);
+                Assert.Contains("Kugou", rig.Vm.LyricsCreditText);
+                Assert.True(rig.Vm.CreditHasWordLyrics);
+            }
+        }
+        finally { Services.Lyrics.OnlineTimingAside.Folder = keep; }
+    }
+
+    [AvaloniaFact]
+    public async Task ASourcePickedOverTheTiming_IsNamed_StaysOnTheNextPlay_AndSwitchesBack()
+    {
+        // Owner #324: LRCLIB picked for a song with word timing: the credit went away with the way back, and the next play undid it.
+        var keep = Services.Lyrics.OnlineTimingAside.Folder;
+        Services.Lyrics.OnlineTimingAside.Folder = Path.Combine(_dir, "kept");
+        try
+        {
+            var rig = Mount();
+            var track = TimedTrack();
+            rig.Player.CurrentTrack = track;
+            rig.Vm.EnsureLyricsForCurrentTrack();
+            await PumpUntilAsync(() => rig.Vm.CreditShowsOnline);
+            rig.Vm.ApplySearchedLyrics(track, new LrcLibResult { TrackName = "Test Song", ArtistName = "Test Artist", Duration = 200, SyncedLyrics = "[00:01.00]from lrclib", PlainLyrics = "from lrclib" }, "LRCLIB");
+            Assert.Contains("LRCLIB", rig.Vm.LyricsCreditText);
+            Assert.True(rig.Vm.HasCreditChoice);
+            Assert.Equal(2, rig.Vm.CreditChoices().Count());
+            Assert.DoesNotContain(rig.Vm.CreditChoices(), c => c.IsCurrent);
+            // An automatic answer that comes in late does not take the pick away.
+            rig.Vm.ShowOnlineTiming(track, Services.Lyrics.OnlineTimingSidecar.Mark(Ttml, Services.Lyrics.WordTimingSource.Unison, 0)!, "Unison");
+            Assert.Contains("LRCLIB", rig.Vm.LyricsCreditText);
+
+            // The next play (a new page): still the pick, still named.
+            await PumpUntilAsync(() => File.Exists(Path.Combine(LyricsViewModel.LyricsCacheDir, track.Id + ".lrc")));
+            var next = Mount();
+            next.Player.CurrentTrack = track;
+            next.Vm.EnsureLyricsForCurrentTrack();
+            await PumpUntilAsync(() => next.Vm.LyricLines.Any(l => l.Text == "from lrclib"));
+            Assert.Contains(next.Vm.LyricLines, l => l.Text == "from lrclib");
+            Assert.Contains("LRCLIB", next.Vm.LyricsCreditText);
+
+            next.Vm.UseOnlineTimingCommand.Execute(null);
+            await PumpUntilAsync(() => next.Vm.CreditShowsOnline);
+            Assert.Contains("Kugou", next.Vm.LyricsCreditText);
+            Assert.DoesNotContain(next.Vm.LyricLines, l => l.Text == "from lrclib");
+        }
+        finally { Services.Lyrics.OnlineTimingAside.Folder = keep; }
+    }
+
+    [Fact]
+    public void AnOnlineSongsButtons_StayAliveWhileAnotherSongIsStillBeingFetched()
+    {
+        // Owner #324: one song being fetched switched every other row's Play or Download off, with no sign of it.
+        foreach (var (type, names) in new (Type, string[])[]
+        {
+            (typeof(ArtistDetailViewModel), ["PlayCatalogSong", "DownloadCatalogSongNow", "QueueCatalogDownload"]),
+            (typeof(AlbumDetailViewModel), ["PlayCatalogSong", "DownloadCatalogSong", "QueueCatalogSong"]),
+            (typeof(PlaylistViewModel), ["PlayCatalogSong", "DownloadCatalogSong", "QueueCatalogSong"]),
+            (typeof(SearchViewModel), ["PlaySong", "DownloadSong", "QueueSongDownload"]),
+            (typeof(ForYouShelfViewModel), ["Play", "Download", "QueueDownload"]),
+        })
+            foreach (var name in names)
+            {
+                var method = type.GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!;
+                var command = method.GetCustomAttributes(typeof(CommunityToolkit.Mvvm.Input.RelayCommandAttribute), false).Cast<CommunityToolkit.Mvvm.Input.RelayCommandAttribute>().Single();
+                Assert.True(command.AllowConcurrentExecutions, $"{type.Name}.{name}");
+            }
+    }
+
     [Fact]
     public void AWordTimingRow_DoesItsChoice_AndClosesTheWindow_ADisabledOneDoesNothing()
     {

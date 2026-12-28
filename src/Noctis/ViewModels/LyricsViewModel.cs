@@ -1690,6 +1690,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                     $"source={primarySource}, synced={primary.HasSyncedLyrics}");
                 DisplayOnlineLyrics(primary);
                 LyricsSourceName = primarySource;
+                RememberSource(track, primarySource, picked: false);
 
                 // Store alternate if available
                 if (alternate != null && alternate.HasLyrics)
@@ -1877,6 +1878,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         // the cache on the next play and the switch silently reverts.
         DisplayOnlineLyrics(_alternateOnlineResult, userSwitchedSource: true);
         LyricsSourceName = _alternateSource;
+        if (_currentTrack is { } switched) RememberSource(switched, _alternateSource, picked: true);
 
         _alternateOnlineResult = prevResult;
         _alternateSource = prevSource;
@@ -1961,7 +1963,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         if (HasCreditOnline)
             yield return new(CreditOnlineLabel, IsCurrent: CreditShowsOnline, IsEnabled: true, () => UseOnlineTimingCommand.Execute(null));
         if (CreditHasWordLyrics)
-            yield return new(CreditWordLyricsLabel, IsCurrent: !CreditShowsOnline, IsEnabled: true, () => UseWordLyricsTimingCommand.Execute(null));
+            yield return new(CreditWordLyricsLabel, IsCurrent: CreditShowsWordLyrics, IsEnabled: true, () => UseWordLyricsTimingCommand.Execute(null));
         if (CreditCanTimeWithWordLyrics)
             yield return new(CreditTimeLabel, IsCurrent: false, IsEnabled: !HasPendingWordTiming, () => _ = TimeWithWordLyricsCommand.ExecuteAsync(null));
         if (CreditCanFindOnline)
@@ -2106,6 +2108,9 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             var text = result.SyncedLyrics ?? result.PlainLyrics;
             if (!string.IsNullOrWhiteSpace(text))
                 _ = SaveLyricsToCacheAsync(track.Id, text);
+            if (result.HasLyricsfile) _ = SaveLyricsfileToCacheAsync(track.Id, result.Lyricsfile!);
+            else _ = DropCachedLyricsfileAsync(track.Id);
+            RememberSource(track, source, picked: true);
             return;
         }
 
@@ -2115,6 +2120,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         SearchFailedMessage = string.Empty;
         DisplayOnlineLyrics(result, userSwitchedSource: true);
         LyricsSourceName = source;
+        RememberSource(track, source, picked: true);
         _alternateOnlineResult = null;
         _alternateSource = null;
         HasAlternateLyrics = false;
@@ -2162,6 +2168,25 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     /// <summary>Owner #233: the song on the page shows word timing WordLyrics wrote (its path), or null.</summary>
     private string? _wordLyricsTimed;
 
+    /// <summary>Owner #324: names the source under these lyrics from now on; a pick made over the song's word timing stays.</summary>
+    private static void RememberSource(Track track, string? source, bool picked)
+    {
+        if (string.IsNullOrEmpty(source)) return;
+        var local = track.SourceType == SourceType.Local && !string.IsNullOrWhiteSpace(track.FilePath);
+        Services.Lyrics.LyricsPicks.Default.Set(track.Id, source, overTiming: picked && local);
+    }
+
+    /// <summary>Which timing the lines on screen now have (online, WordLyrics' or neither), for the credit and its choices.</summary>
+    private void TakeTimingSource(Track track, LocalLyricsProbe probe)
+    {
+        LastAppliedSource = probe.Source;
+        _onlineTiming = probe.OnlineTimingSource is { } online ? (track.FilePath, online) : null;
+        // Owner #233: word timing WordLyrics wrote (an .elrc Noctis itself did not write, e.g. Lyrics Studio's).
+        _wordLyricsTimed = probe.Source == "Sidecar:Elrc" && probe.Lines?.Any(l => l.Words is { Count: > 0 }) == true
+            && !Services.Lyrics.OnlineTimingLane.StudioTimed(track.FilePath) ? track.FilePath : null;
+        RefreshLyricsCredit();
+    }
+
     private void RefreshLyricsCredit()
     {
         var path = _currentTrack?.FilePath;
@@ -2172,12 +2197,16 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                 ? "Lyrics.LrcRedModelCredit" : "Lyrics.LrcRedCredit")
             : onlineShown != null ? Localization.Loc.T("Lyrics.OnlineTimingCredit", onlineShown)
             : wordLyricsShown ? _creditNote is { } note && note.Path == path ? note.Text : Localization.Loc.T("Lyrics.OnlineTimingCredit", "WordLyrics")
+            // Owner #324 (#295): every other source is named too; the credit used to vanish with it, and the way back.
+            : LyricsSourceName is { Length: > 0 } source && source != Services.Lyrics.OnlineLyricsSource.LrcRed ? Localization.Loc.T("Lyrics.SourceCredit", source)
             : string.Empty;
+        var picked = path != null && !string.IsNullOrEmpty(LyricsSourceName);
         // The credit is a button when there is a choice: online timing shown (time it with WordLyrics, or switch to
         // WordLyrics' timing when there is one), or WordLyrics' timing with the online one kept to switch back to.
-        CreditOnlineSource = onlineShown ?? (wordLyricsShown ? Services.Lyrics.OnlineTimingAside.KeptSource(path!) : null);
+        CreditOnlineSource = onlineShown ?? (wordLyricsShown || picked ? Services.Lyrics.OnlineTimingAside.BesideSource(path!) ?? Services.Lyrics.OnlineTimingAside.KeptSource(path!) : null);
         CreditShowsOnline = onlineShown != null;
-        CreditHasWordLyrics = path != null && (wordLyricsShown || onlineShown != null && File.Exists(Path.ChangeExtension(path, ".elrc"))
+        CreditShowsWordLyrics = wordLyricsShown;
+        CreditHasWordLyrics = path != null && (wordLyricsShown || (onlineShown != null || picked) && File.Exists(Path.ChangeExtension(path, ".elrc"))
             && !Services.Lyrics.OnlineTimingLane.StudioTimed(path));
         // Owner #240: WordLyrics' timing with no online one kept (a library song timed before): find one, here.
         CreditCanFindOnline = wordLyricsShown && CreditOnlineSource == null && OnlineTimingFindRequested != null;
@@ -2190,9 +2219,11 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     /// <summary>Owner #233: "Kugou", "lrc.red", "Unison" for the credit's menu; null when the song has no online timing.</summary>
     [ObservableProperty] private string? _creditOnlineSource;
     [ObservableProperty] private bool _creditShowsOnline;
+    [ObservableProperty] private bool _creditShowsWordLyrics;
     [ObservableProperty] private bool _creditHasWordLyrics;
 
-    public bool HasCreditChoice => CreditOnlineSource != null || CreditCanFindOnline;
+    /// <summary>The credit opens Search Lyrics (with the word timing choices, if any): always while it names a source.</summary>
+    public bool HasCreditChoice => LyricsCreditText.Length > 0;
     public bool HasCreditOnline => CreditOnlineSource != null;
     public string CreditOnlineLabel => CreditOnlineSource is { } source ? Localization.Loc.T("Lyrics.OnlineTimingCredit", source) : "";
     public bool CreditCanTimeWithWordLyrics => CreditShowsOnline && !CreditHasWordLyrics;
@@ -2202,16 +2233,20 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void UseOnlineTiming()
     {
-        if (_currentTrack is { } track && !CreditShowsOnline && Services.Lyrics.OnlineTimingAside.UseOnline(track.FilePath))
-            ReloadWrittenLyrics([track.FilePath]);
+        if (_currentTrack is not { } track || CreditShowsOnline) return;
+        Services.Lyrics.LyricsPicks.Default.Remove(track.Id);
+        Services.Lyrics.OnlineTimingAside.UseOnline(track.FilePath);   // false: it is beside the song already, or could not be moved
+        ReloadWrittenLyrics([track.FilePath]);                          // either way the page and credit show what is there now
     }
 
     /// <summary>Owner #233: WordLyrics' timing instead of the online one (kept, to switch back).</summary>
     [RelayCommand]
     private void UseWordLyricsTiming()
     {
-        if (_currentTrack is { } track && CreditShowsOnline && Services.Lyrics.OnlineTimingAside.UseWordLyrics(track.FilePath))
-            ReloadWrittenLyrics([track.FilePath]);
+        if (_currentTrack is not { } track || CreditShowsWordLyrics) return;
+        Services.Lyrics.LyricsPicks.Default.Remove(track.Id);
+        Services.Lyrics.OnlineTimingAside.UseWordLyrics(track.FilePath);
+        ReloadWrittenLyrics([track.FilePath]);
     }
 
     /// <summary>Owner #233: times the song with WordLyrics from the menu, at once (as Start timing); the online timing
@@ -2372,6 +2407,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             _lrcRedTarget = null;
             DisplayOnlineLyrics(result, userSwitchedSource: true);
             LyricsSourceName = Services.Lyrics.OnlineLyricsSource.LrcRed;
+            RememberSource(track, LyricsSourceName, picked: true);
             if (previous is { HasLyrics: true } && previousSource.Length > 0 && previousSource != Services.Lyrics.OnlineLyricsSource.LrcRed)
             {
                 _alternateOnlineResult = previous;
@@ -2894,6 +2930,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         Interlocked.Increment(ref _lyricsRemovalStamp);
         // Removed on purpose: the automatic download must not fetch them straight back.
         _autoDownloadTried.Add(track.Id);
+        Services.Lyrics.LyricsPicks.Default.Remove(track.Id);
         var trackId = track.Id;
         var trackPath = track.FilePath;
         await EnqueueLyricsFileWork(() =>
@@ -3085,6 +3122,13 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             catch { }
         });
     }
+
+    /// <summary>Owner #324: the cached Lyricsfile of the source shown before is read first, so it hid the new pick.</summary>
+    private static Task DropCachedLyricsfileAsync(Guid trackId) => EnqueueLyricsFileWork(() =>
+    {
+        try { File.Delete(Path.Combine(LyricsCacheDir, $"{trackId}.lyricsfile")); }
+        catch { }
+    });
 
     private static string NormalizeLyricsForLrc(string lyrics)
     {
@@ -3359,6 +3403,8 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         {
             if (result.HasLyricsfile)
                 _ = SaveLyricsfileToCacheAsync(_currentTrack.Id, result.Lyricsfile!);
+            else
+                _ = DropCachedLyricsfileAsync(_currentTrack.Id);
 
             var lrcToCache = result.SyncedLyrics ?? result.PlainLyrics;
             if (!string.IsNullOrWhiteSpace(lrcToCache))
@@ -3510,6 +3556,8 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         _onlineWaiting = (track.Id, ttml, source);
         if (_currentTrack is not { } shown || shown.Id != track.Id || IsPreviewActive) return;
         if (_hasSyncedLyrics && LyricLines.Any(l => l.HasWords)) { DebugLog.Write("Lyrics", $"online timing from {source} not shown: the song shows word timing already"); return; }
+        // Owner #324: a source picked by hand is not swapped away by an automatic answer coming in after it.
+        if (Services.Lyrics.LyricsPicks.Default.Get(track.Id) is { OverTiming: true } own) { DebugLog.Write("Lyrics", $"online timing from {source} not shown: {own.Source} was picked by hand"); return; }
         if (ProbeTtmlText(ttml, _player.LyricsJoinSplitWords, Localization.Loc.Instance.Culture.Name) is not { } probe) { DebugLog.Write("Lyrics", $"online timing from {source} not shown: unreadable"); return; }
         probe = probe with { OnlineTimingSource = source };
         var generation = ++_searchGeneration;   // an online search still running for this song does not replace it
@@ -3520,6 +3568,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         if (TryTakeTimingInPlace(shown, probe, generation))
         {
             DebugLog.Write("Lyrics", $"online timing from {source} taken in place by the lines on screen");
+            LyricsSourceName = string.Empty;   // the credit names the timing now, not where the plain lines came from
             RefreshLyricsCredit();
             return;
         }
@@ -3944,6 +3993,10 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                     if (inPlace && TryTakeTimingInPlace(track, probe, generation))
                     {
                         // The lines on screen keep their controls; their word layers fill in over the next frames.
+                        // Owner #324: the credit goes with them. It kept naming the timing shown before, so the switch
+                        // looked undone and picking either one again was refused as "shown already".
+                        LyricsSourceName = probe.SavedFrom ?? string.Empty;
+                        TakeTimingSource(track, probe);
                     }
                     else
                     {
@@ -4028,11 +4081,17 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         string Source,
         bool FromCache,
         string? SyncedText = null,
-        string? OnlineTimingSource = null);
+        string? OnlineTimingSource = null,
+        string? SavedFrom = null);
 
     /// <summary>Synchronous probe helper — must only be called off the UI thread.</summary>
     internal static LocalLyricsProbe ProbeLocalLyricSources(Track track, bool joinSplitWords, string uiLanguage)
     {
+        // Owner #324: a source the user picked instead of the song's word timing stays picked (its lyrics are in the cache).
+        if (!string.IsNullOrWhiteSpace(track.FilePath) && HigherSidecarHidesLrc(track.FilePath)
+            && Services.Lyrics.LyricsPicks.Default.PickedOverTiming(track.Id, track.FilePath) is { } picked && ProbeCache(track.Id) is { } pickedProbe)
+            return pickedProbe with { SavedFrom = picked };
+
         // Priority 1: .lyricsfile sidecar (word-level, LRCGET v2.0+).
         try
         {
@@ -4070,7 +4129,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                 if (LyricsSearchSelector.IsInstrumentalPlaceholder(sidecarElrc)) return InstrumentalProbe;
                 var lines = ParseLrcContent(sidecarElrc);
                 if (lines.Count > 0)
-                    return new LocalLyricsProbe(lines, null, "Sidecar:Elrc", FromCache: false, sidecarElrc);
+                    return new LocalLyricsProbe(lines, null, "Sidecar:Elrc", FromCache: false, sidecarElrc, SavedFrom: SavedFrom(track, ".elrc"));
             }
         }
         catch { }
@@ -4084,7 +4143,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                 if (LyricsSearchSelector.IsInstrumentalPlaceholder(sidecarLrc)) return InstrumentalProbe;
                 var lines = ParseLrcContent(sidecarLrc);
                 if (lines.Count > 0)
-                    return new LocalLyricsProbe(lines, null, "Sidecar:Lrc", FromCache: false, sidecarLrc);
+                    return new LocalLyricsProbe(lines, null, "Sidecar:Lrc", FromCache: false, sidecarLrc, SavedFrom: SavedFrom(track, ".lrc"));
             }
         }
         catch { }
@@ -4110,9 +4169,22 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             return new LocalLyricsProbe(null, null, "Embedded", FromCache: false);
 
         // Priority 5: online cache (Lyricsfile preferred, fall back to .lrc).
+        if (ProbeCache(track.Id) is { } cached)
+            return cached with { SavedFrom = Services.Lyrics.LyricsPicks.Default.SourceOf(track.Id, Path.Combine(LyricsCacheDir, $"{track.Id}.lrc")) };
+
+        return new LocalLyricsProbe(null, null, "None", FromCache: false);
+    }
+
+    /// <summary>Owner #324: the source of the song's lyrics file this app wrote ("LRCLIB"), while it is still that file.</summary>
+    private static string? SavedFrom(Track track, string extension)
+        => Services.Lyrics.LyricsWriter.SidecarsOnDisk(track.FilePath, extension).FirstOrDefault(SidecarRegistry.Contains) is { } file
+            ? Services.Lyrics.LyricsPicks.Default.SourceOf(track.Id, file) : null;
+
+    private static LocalLyricsProbe? ProbeCache(Guid trackId)
+    {
         try
         {
-            var cachedYaml = TryReadCacheFile(track.Id, ".lyricsfile");
+            var cachedYaml = TryReadCacheFile(trackId, ".lyricsfile");
             if (cachedYaml != null)
             {
                 var (lines, plain) = LyricsfileParser.Parse(cachedYaml);
@@ -4120,7 +4192,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                     return new LocalLyricsProbe(lines, plain, "Cache:Lyricsfile", FromCache: true, LyricsfileParser.ToElrc(cachedYaml));
             }
 
-            var cachedLrc = TryReadCacheFile(track.Id, ".lrc");
+            var cachedLrc = TryReadCacheFile(trackId, ".lrc");
             if (cachedLrc != null)
             {
                 if (LyricsSearchSelector.IsInstrumentalPlaceholder(cachedLrc)) return InstrumentalProbe;
@@ -4135,7 +4207,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         }
         catch { }
 
-        return new LocalLyricsProbe(null, null, "None", FromCache: false);
+        return null;
     }
 
     /// <summary>
@@ -4194,13 +4266,8 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
 
     private void ApplyLocalLyricsResult(Track track, LocalLyricsProbe probe)
     {
-        LastAppliedSource = probe.Source;
         IsPreviewActive = probe.Source == PreviewSource;
-        _onlineTiming = probe.OnlineTimingSource is { } online ? (track.FilePath, online) : null;
-        // Owner #233: word timing WordLyrics wrote (an .elrc Noctis itself did not write, e.g. Lyrics Studio's).
-        _wordLyricsTimed = probe.Source == "Sidecar:Elrc" && probe.Lines?.Any(l => l.Words is { Count: > 0 }) == true
-            && !Services.Lyrics.OnlineTimingLane.StudioTimed(track.FilePath) ? track.FilePath : null;
-        RefreshLyricsCredit();
+        TakeTimingSource(track, probe);
         if (probe.Lines != null && probe.Lines.Count > 0)
         {
             DebugLogger.Info(DebugLogger.Category.Lyrics, probe.Source, $"lines={probe.Lines.Count}");
@@ -4233,7 +4300,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                         PopulateUnsyncedLines(synced);
                 });
 
-            LyricsSourceName = string.Empty;
+            LyricsSourceName = probe.SavedFrom ?? string.Empty;
             if (probe.FromCache) CanRemoveLyrics = true;
             OfferTtmlSave(track, _hasSyncedLyrics ? probe.SyncedText : null);
             RefreshActiveLyricPosition();
@@ -4263,7 +4330,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             FillLyricCollections(
                 () => ShowLines(shown),
                 () => PopulatePlainCopies(shown));
-            LyricsSourceName = string.Empty;
+            LyricsSourceName = probe.SavedFrom ?? string.Empty;
             CanRemoveLyrics = true;
             RefreshActiveLyricPosition();
             return;

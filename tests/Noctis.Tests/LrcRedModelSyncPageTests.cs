@@ -217,7 +217,7 @@ public class LrcRedModelSyncPageTests
             await SearchAsync(m, "LRCLIB");
             Assert.Equal("Try lrc.red", m.Vm.AlternateLyricsLabel);
             Assert.True(m.Vm.ShowLrcRedSync);
-            Assert.Equal(string.Empty, m.Vm.LyricsCreditText);
+            Assert.Equal("Lyrics from LRCLIB", m.Vm.LyricsCreditText);   // owner #324: every source is named
 
             await m.Vm.WordSyncWithLrcRedCommand.ExecuteAsync(null);
 
@@ -227,7 +227,7 @@ public class LrcRedModelSyncPageTests
             Assert.Equal("Try LRCLIB", m.Vm.AlternateLyricsLabel);
             m.Vm.SwitchToAlternateLyricsCommand.Execute(null);
             Assert.Equal("LRCLIB", m.Vm.LyricsSourceName);
-            Assert.Equal(string.Empty, m.Vm.LyricsCreditText);
+            Assert.Equal("Lyrics from LRCLIB", m.Vm.LyricsCreditText);   // owner #324: every source is named
             Assert.Equal("Try lrc.red", m.Vm.AlternateLyricsLabel);
             Assert.False(m.Vm.ShowLrcRedSync); // synced once; "Try lrc.red" brings those back
             m.Vm.SwitchToAlternateLyricsCommand.Execute(null);

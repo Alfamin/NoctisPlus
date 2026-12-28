@@ -49,6 +49,18 @@ internal static class OnlineTimingAside
         File.Move(held, kept, overwrite: true);
     }
 
+    /// <summary>The file is an automatic online timing (marked), not the user's own .ttml.</summary>
+    public static bool IsOnline(string ttml) => SourceIn(ttml) is not null;
+
+    /// <summary>The online timing beside the song now ("Kugou"), or null (none, or the user's own .ttml).</summary>
+    public static string? BesideSource(string song) => SourceIn(Ttml(song));
+
+    static string? SourceIn(string ttml)
+    {
+        try { return File.Exists(ttml) && OnlineTimingSidecar.SourceOf(File.ReadAllText(ttml)) is { } source ? OnlineTimingSidecar.Name(source) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>The kept online timing's source ("Kugou") when the song does not show it now, or null.</summary>
     public static string? KeptSource(string song)
     {
