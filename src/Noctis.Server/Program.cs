@@ -44,9 +44,11 @@ public static class Program
             return 0;
         }
 
-        // AppPaths reads NOCTIS_DATA_DIR once, on first touch: set it before anything does.
-        if (options.DataDir is not null)
-            Environment.SetEnvironmentVariable("NOCTIS_DATA_DIR", options.DataDir);
+        // AppPaths reads its data folder once, on first touch: set it before anything does.
+        // Noctis Plus: AppPaths has its own variable (NOCTIS_PLUS_DATA_DIR), so the desktop app never opens the
+        // official Noctis profile. The server keeps the documented NOCTIS_DATA_DIR and passes it on.
+        if ((options.DataDir ?? Environment.GetEnvironmentVariable("NOCTIS_DATA_DIR")) is { Length: > 0 } dataDir)
+            Environment.SetEnvironmentVariable("NOCTIS_PLUS_DATA_DIR", dataDir);
 
         DebugLog.DescribeBuild = () => $"noctis-server {Version}";
         DebugLog.AttachSink(line => Console.WriteLine(line), () => { });

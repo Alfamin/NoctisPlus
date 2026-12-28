@@ -725,6 +725,7 @@ public class ArtistHeroSwitchAndLogoTests : IDisposable
         var vm = new ArtistDetailViewModel("Jhené Aiko", lib, player) { ArtistVideoFetcherProvider = () => null };
         var view = new ArtistDetailView { DataContext = vm };
         var win = new Window { MinWidth = 780, Width = width, Height = 1400, Content = view, RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
+        win.Resources["AppMainBackground"] = new Avalonia.Media.SolidColorBrush(DarkPage); // the logo shows only on a known page colour
         // Headless bitmaps have no real size: the logo decodes at its 1200x182 proportions.
         Noctis.Services.ArtworkCache.ClearForTests();
         Noctis.Services.ArtworkCache.DecoderOverride = (_, w) => new Avalonia.Media.Imaging.WriteableBitmap(
@@ -738,7 +739,9 @@ public class ArtistHeroSwitchAndLogoTests : IDisposable
             var logo = view.FindControl<CachedImage>("HeroLogo")!;
             WaitForLogo(() => logo.Source != null);
             Rect R(Visual v) => new(v.TranslatePoint(new Point(0, 0), win)!.Value, v.TranslatePoint(new Point(v.Bounds.Width, v.Bounds.Height), win)!.Value);
-            Assert.NotNull(logo.Source);
+            Assert.True(logo.Source != null, $"no logo: has {vm.HasArtistLogo}, page {vm.HeroSurfaceColor}, visible {logo.IsEffectivelyVisible}, bounds {logo.Bounds}, " +
+                $"loads {CachedImage.PendingLoads}, decodes {CachedImage.RunningDecodes}, limit {CachedImage.MaxConcurrentDecodes}, " +
+                $"decoded {Noctis.Services.ArtworkCache.LoadAndCache(vm.ArtistLogoPath!, 1200)?.PixelSize}");
             Assert.False(view.FindControl<TextBlock>("HeroName")!.IsVisible);
             var column = R((Visual)logo.GetVisualParent()!);
             var l = R(logo);
