@@ -248,6 +248,7 @@ public class ResetEverythingTests : IDisposable
             ["artist-choices.json"] = "kept: Noctis Plus",
             ["bot-songs.json"] = "kept: Noctis Plus",
             ["check-these.json"] = "kept: Noctis Plus",
+            ["lyrics_picks.json"] = "kept: Noctis Plus",
             ["control.txt"] = "kept: Noctis Plus",
             ["cycle.json"] = "kept: Noctis Plus",
             ["download-queue.json"] = "kept: Noctis Plus",
