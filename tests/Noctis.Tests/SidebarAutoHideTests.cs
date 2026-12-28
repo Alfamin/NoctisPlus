@@ -92,6 +92,8 @@ public class SidebarAutoHideTests
         var provider = services.BuildServiceProvider();
         var previous = App.Services;
         App.Services = provider;
+        // Noctis Plus: its "What's new" sheet opens 1.5 s after a first start and covers the window; seen already here.
+        Noctis.Features.WhatsNew.WhatsNewGate.MarkSeen(provider.GetRequiredService<IPersistenceService>().DataDirectory, UpdateService.CurrentVersion);
         var vm = provider.GetRequiredService<MainWindowViewModel>();
         var window = new MainWindow(vm) { Width = 1400, Height = 900 };
         window.DataTemplates.Insert(0, new CachedViewLocator(new Dictionary<Type, Func<Control>>

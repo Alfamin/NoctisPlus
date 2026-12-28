@@ -186,7 +186,7 @@ public class TrackListKeys1217Tests
     private static void ClickRow(Page p, int i, RawInputModifiers mods = RawInputModifiers.None)
     {
         var row = p.RowAt(i)!;
-        var x = p.Kind == "songs" ? 200 : 17;
+        var x = p.Kind switch { "songs" => 200, "album" => 45, _ => 17 }; // Plus #107: an album row's number is its play button
         Click(p, row.TranslatePoint(new Point(x, row.Bounds.Height - 18), p.Win)!.Value, mods);
     }
 

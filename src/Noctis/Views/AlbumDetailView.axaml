@@ -503,6 +503,13 @@
         <Style Selector="Border.row-body:pointerover Button.row-play">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+        <!-- Checkbox mode: a click anywhere on the row ticks it, so the number stays a number. -->
+        <Style Selector="ListBox.check-mode Border.row-body:pointerover TextBlock.row-number">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="ListBox.check-mode Border.row-body:pointerover Button.row-play">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
         <!-- Settings › Playing Song Highlight "Title Only" on a cover's tint: the tint's own link
              colour, read against the tint (the app rule's accent is read against the theme page). -->
         <Style Selector=":is(Window).playing-title-only StackPanel.on-tint Border.now-playing TextBlock.one-line-explicit-title">

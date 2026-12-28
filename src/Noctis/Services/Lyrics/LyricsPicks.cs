@@ -10,7 +10,7 @@ namespace Noctis.Services.Lyrics;
 /// </summary>
 internal sealed class LyricsPicks(string filePath)
 {
-    internal sealed record Pick(string Source, DateTime At, bool OverTiming);
+    internal sealed record Pick(string Source, DateTime At, bool OverTiming, bool Saved = false);
 
     public static LyricsPicks Default { get; set; } = new(Path.Combine(AppPaths.DataRoot, "lyrics_picks.json"));
 
@@ -24,6 +24,13 @@ internal sealed class LyricsPicks(string filePath)
 
     public void Set(Guid track, string source, bool overTiming) { lock (_lock) { Load()[track] = new(source, DateTime.UtcNow, overTiming); Save(); } }
 
+    /// <summary>The picked lyrics were saved as the song's file: the file shows from now on, still named after its source.</summary>
+    public void MarkSaved(Guid track)
+    {
+        lock (_lock)
+            if (Load().TryGetValue(track, out var pick)) { _picks![track] = pick with { At = DateTime.UtcNow, Saved = true }; Save(); }
+    }
+
     public void Remove(Guid track) { lock (_lock) if (Load().Remove(track)) Save(); }
 
     /// <summary>The source of lyrics read from <paramref name="file"/>, while the file is still the one saved then.</summary>
@@ -32,7 +39,7 @@ internal sealed class LyricsPicks(string filePath)
     /// <summary>The picked source shows instead of the song's timing: until any of its lyrics files but the online timing changes.</summary>
     public string? PickedOverTiming(Guid track, string? song)
     {
-        if (Get(track) is not { OverTiming: true } pick || string.IsNullOrWhiteSpace(song)) return null;
+        if (Get(track) is not { OverTiming: true, Saved: false } pick || string.IsNullOrWhiteSpace(song)) return null;
         foreach (var ext in new[] { ".lyricsfile", ".ttml", ".elrc", ".lrc" })
             foreach (var file in LyricsSidecarLocator.CandidatePaths(song, ext))
                 if (File.Exists(file) && NewerThan(file, pick) && !(ext == ".ttml" && OnlineTimingAside.IsOnline(file))) return null;

@@ -337,6 +337,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
 
     /// <summary>Index of the currently active lyric line (for auto-scroll).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScrollLineIndex))] // the mini player's list follows ScrollLineIndex; it was never told
     private int _activeLineIndex = -1;
 
     /// <summary>Plus follows its active line without upstream's early-scroll lead.</summary>
@@ -2623,6 +2624,8 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                 outcome = writer.SaveDetailed(track, plain, synced, embedInTags: false, replaceForeignSidecar: true, ttml, mode));
             // The user confirmed this save: what it put in the tags is the page's to replace or remove later.
             if (outcome.TagsQueued) PageEmbeddedLyrics[trackPath] = synced;
+            // Owner #324: the picked lyrics are the song's own file now, so that file shows (not the cached copy).
+            if (outcome.SidecarWritten && !outcome.KeptForeignSidecar) Services.Lyrics.LyricsPicks.Default.MarkSaved(track.Id);
             DebugLogger.Info(DebugLogger.Category.Lyrics, "SaveLyricsToFile",
                 $"ttml={asTtml}, target={mode}, written={outcome.SidecarWritten}, tags={outcome.TagsQueued}, replacedForeign={outcome.ReplacedForeignSidecar}, keptForeign={outcome.KeptForeignSidecar}");
 
@@ -3832,12 +3835,8 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
                 NativeMotionFreeze?.Invoke();
             }
             else if (_player.State == Models.PlaybackState.Playing) _clock.Resume();
-            // Play after a pause: the paused page showed the raw position, and the clock restarts
-            // the output latency behind it, so a line starting at the pause point gave way to the
-            // line above for that long. Held at the paused position until the clock passes it,
-            // as after a seek (at most the latency).
-            if (_player.State == Models.PlaybackState.Playing)
-                _seekFloor.SetIfNone(_player.Position.TotalMilliseconds);
+            // Noctis Plus: no seek floor on Play. Upstream's paused page shows the raw position and needs one; here the
+            // page stays frozen where it was heard and goes on from there, so a floor would jump it ahead by the latency.
             if (_player.State == Models.PlaybackState.Playing && _hasSyncedLyrics && IsSyncTabSelected)
                 _lyricsSyncTimer.Start();
             else
@@ -4091,9 +4090,9 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             UnsyncedLines.ReplaceAll(rows);
         }
 
-        LastAppliedSource = probe.Source;
         IsPreviewActive = false;
-        LyricsSourceName = string.Empty;
+        LyricsSourceName = probe.SavedFrom ?? string.Empty; // owner #324: the credit stays with the lines
+        TakeTimingSource(track, probe);
         if (probe.FromCache) CanRemoveLyrics = true;
         OfferTtmlSave(track, synced ? probe.SyncedText : null);
         return true;
@@ -4306,8 +4305,12 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             {
                 var (lines, plain) = TtmlParser.Parse(sidecarTtml, joinSplitWords, uiLanguage);
                 if (lines != null && lines.Count > 0)
+                {
+                    var online = Services.Lyrics.OnlineTimingSidecar.SourceOf(sidecarTtml);
                     return new LocalLyricsProbe(lines, plain, "Sidecar:Ttml", FromCache: false,
-                        OnlineTimingSource: Services.Lyrics.OnlineTimingSidecar.SourceOf(sidecarTtml) is { } online ? Services.Lyrics.OnlineTimingSidecar.Name(online) : null);
+                        OnlineTimingSource: online is { } named ? Services.Lyrics.OnlineTimingSidecar.Name(named) : null,
+                        SavedFrom: online is null ? SavedFrom(track, ".ttml") : null);
+                }
             }
         }
         catch { }
@@ -5440,7 +5443,9 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
             _clock.Pause();
             var frozen = _clock.Sample(raw.TotalMilliseconds,
                 System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-            return TimeSpan.FromMilliseconds(Math.Max(0, frozen - _player.OutputLatency.TotalMilliseconds));
+            // A line clicked while paused: held at it, as while playing (the latency put the line above it on).
+            var pausedLatency = _player.OutputLatency.TotalMilliseconds * _player.PlaybackRate;
+            return TimeSpan.FromMilliseconds(Math.Max(0, _seekFloor.Apply(frozen - pausedLatency, pausedLatency)));
         }
 
         // While the timeline is being dragged, Position is a target the user is steering,
@@ -5626,6 +5631,7 @@ public partial class LyricsViewModel : ViewModelBase, IDisposable
         // The views skipped the line changes of the replay (IsCatchingUpFromCover): one glide from
         // where the list stopped to where it belongs, not one per line that passed.
         OnPropertyChanged(nameof(ScrollLineIndex));
+        OnPropertyChanged(nameof(ActiveLineIndex)); // what Plus's page and side panel scroll on
         return false;
     }
 

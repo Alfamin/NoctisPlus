@@ -1624,19 +1624,18 @@ public partial class LyricsView : UserControl
 
     private void OnLyricsOffsetWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (!SmoothScrollBehavior.HasCommandModifier(e) || DataContext is not LyricsViewModel vm) return;
+        if (DataContext is not LyricsViewModel vm) return;
         // Over the lyrics only — not the artwork and controls column.
         if (LyricsScrollViewer is not { } scroller || e.Source is not Visual source
             || !(source == scroller || scroller.IsVisualAncestorOf(source))) return;
-        // Handled: no scroll, and the bubble handler above never pauses auto-follow.
-        if (vm.NudgeLyricsOffset(e.Delta.Y))
+        // Handled: no scroll, and following is not paused.
+        if (SmoothScrollBehavior.HasCommandModifier(e) && vm.NudgeLyricsOffset(e.Delta.Y))
         {
             e.Handled = true;
             return;
         }
         // A plain turn: stop the glide in flight (it would pull the list back) and pause following.
-        if (LyricsScrollViewer is { } viewer && e.Source is Visual hit && (hit == viewer || viewer.IsVisualAncestorOf(hit)))
-            OnLyricsPointerWheelChanged(sender, e);
+        OnLyricsPointerWheelChanged(sender, e);
     }
 
     // Noctis Plus "Sync now" (owner, 2026-10-17): a manual scroll holds the view while it moves,

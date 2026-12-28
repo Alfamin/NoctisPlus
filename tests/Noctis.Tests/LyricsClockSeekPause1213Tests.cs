@@ -143,7 +143,23 @@ public class LyricsClockSeekPause1213Tests
         await Ticks(vm, 3);
     }
 
+    /// <summary>Noctis Plus: the paused lyrics stay where they were heard, and Play goes on from there: no jump ahead
+    /// by the output latency.</summary>
     [AvaloniaFact]
+    public async Task Plus_PlayAfterAPause_GoesOnFromTheFrozenPlace_WithoutAJump()
+    {
+        var (vm, player, engine) = await MountWordTimed();
+        await PlayingAt(vm, player, engine, 12.9);
+        player.State = PlaybackState.Paused;
+        Dispatcher.UIThread.RunJobs();
+        var frozen = vm.PlaybackPositionForTests;
+
+        player.State = PlaybackState.Playing;
+        var first = vm.PlaybackPositionForTests;
+        Assert.InRange((first - frozen).TotalMilliseconds, 0, 80);
+    }
+
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: a paused page stays frozen where it was heard, not at the player's raw position. See Plus_PlayAfterAPause_GoesOnFromTheFrozenPlace_WithoutAJump.")]
     public async Task PauseThenPlay_AtALineStart_NeverStepsBackToTheLineAbove()
     {
         var (vm, player, engine) = await MountWordTimed();

@@ -420,7 +420,7 @@ public class LyricsViewModelAudit1207Tests
     /// becoming active first set the scroll target to itself and then back in the same tick:
     /// the views started a glide to the new line and pulled the list back a millisecond later
     /// (test build log 12-07: "scroll→8 glide", then "scroll→7 chase", 1 ms apart).</summary>
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: its lists follow the active line, without upstream's separate scroll target.")]
     public async Task ALineStartingOverTheOneStillSung_NeverPointsTheScrollAtItselfFirst()
     {
         var (vm, player, _) = Create();

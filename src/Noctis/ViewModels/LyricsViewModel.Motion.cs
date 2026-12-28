@@ -32,5 +32,8 @@ public partial class LyricsViewModel
         if (position.TotalMilliseconds != _dragTargetMs) ResetNativeMotion();
         _dragTargetMs = double.NaN;
         _seekFloor.Set(position.TotalMilliseconds);
+        // Paused: no tick follows, so the line sought to lights now.
+        if (_player.State == Models.PlaybackState.Paused && _hasSyncedLyrics && IsSyncTabSelected)
+            UpdateActiveLine(GetPlaybackPosition());
     }
 }
