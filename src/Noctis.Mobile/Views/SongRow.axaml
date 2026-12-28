@@ -44,7 +44,7 @@
                 <PathIcon Grid.Column="3" Name="RemoteIndicator" Data="{DynamicResource SetIconDownload}" Width="12" Height="12" Margin="6,0,0,0" IsVisible="{Binding IsPendingStream}" />
             </Grid>
         </StackPanel>
-        <Button Grid.Column="2" Name="MoreButton" Classes="icon" Margin="-4"
+        <Button Grid.Column="2" Name="MoreButton" Classes="icon" Margin="-4" AutomationProperties.Name="{loc:T Mobile.More}"
                 IsVisible="{Binding $parent[views:SongRow].IsMenuVisible}"
                 Command="{Binding $parent[views:SongRow].MenuCommand}"
                 CommandParameter="{Binding}">

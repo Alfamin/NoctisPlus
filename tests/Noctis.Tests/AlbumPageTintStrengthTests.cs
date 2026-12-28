@@ -148,7 +148,8 @@ public class AlbumPageTintStrengthTests : IDisposable
         await vm.LoadAsync();
         // Plus retains its shipped off default; the toggle opens the slider.
         Assert.False(vm.AlbumPageTintEnabled);
-        vm.SelectedSettingsTab = SettingsViewModel.TabAppearance;
+        // Layout B (owner 12-19): the row moved to Pages › Album page.
+        vm.ShowSettingsTab(SettingsViewModel.TabPages, SettingsViewModel.SubPagesAlbumPage);
         var view = new SettingsView { DataContext = vm };
         var window = new Window { Width = 1000, Height = 720, Content = view };
         window.Show();

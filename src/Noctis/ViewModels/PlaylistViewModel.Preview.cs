@@ -21,6 +21,8 @@ public partial class PlaylistViewModel
     /// <summary>A found playlist, not saved: read-only, with Save.</summary>
     public bool IsPreview => _preview is not null;
     public bool IsEditable => !IsPreview;
+    /// <summary>The header's "i": a found playlist has one only when it came with a description.</summary>
+    public bool CanOpenDescription => IsEditable || HasDescription;
     public bool CanAddSongs => IsManualPlaylist && IsEditable;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowPlayActions))] private bool _isPreviewLoading;
@@ -42,7 +44,7 @@ public partial class PlaylistViewModel
     {
         var vm = new PlaylistViewModel(new Playlist { Name = found.Name }, player, library, persistence, sidebar, artistImageService);
         vm._preview = found;
-        foreach (var name in new[] { nameof(IsPreview), nameof(IsEditable), nameof(CanAddSongs), nameof(PreviewByline), nameof(CanReorder), nameof(HasSuggestions) })
+        foreach (var name in new[] { nameof(IsPreview), nameof(IsEditable), nameof(CanAddSongs), nameof(CanOpenDescription), nameof(PreviewByline), nameof(CanReorder), nameof(HasSuggestions) })
             vm.OnPropertyChanged(name);
         _ = vm.LoadPreviewAsync();
         return vm;

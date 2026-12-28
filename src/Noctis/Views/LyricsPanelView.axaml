@@ -410,7 +410,11 @@
                     </ItemsControl.MinWidth>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="m:LyricLine">
-                            <!-- Reads its line (UIA read "Avalonia.Controls.StackPanel", 10-13). -->
+                            <!-- Reads its line (UIA read "Avalonia.Controls.StackPanel", 10-13).
+                                 Every line takes clicks: the panel draws each one at 0.3 at least
+                                 (OpacityFloor), so the view model's IsClickable (false at opacity 0,
+                                 for the page and the mini player) made lines 10+ away from the sung
+                                 one visible but dead (owner 12-16). -->
                             <Button Background="Transparent"
                                     Classes="panel-lyric-line-btn"
                                     AutomationProperties.Name="{Binding Converter={x:Static helpers:AccessibleNames.ItemName}}"
@@ -422,7 +426,6 @@
                                     RenderTransformOrigin="{Binding Side, Converter={StaticResource VoiceOrigin}}"
                                     HorizontalContentAlignment="Left"
                                     Cursor="Hand"
-                                    IsHitTestVisible="{Binding IsClickable}"
                                     Command="{Binding $parent[ItemsControl].((vm:LyricsViewModel)DataContext).SeekToLineCommand}"
                                     CommandParameter="{Binding}"
                                     Effect="{Binding BlurRadius, Converter={StaticResource BlurToEffect}}">
@@ -460,8 +463,9 @@
                                     </controls:LyricTextBlock>
 
                                     <!-- Word-level karaoke layer — same three-layer structure as
-                                         the lyrics page (glow / dimmed base / gradient sweep). -->
-                                    <ItemsControl ItemsSource="{Binding LiveWords}"
+                                         the lyrics page (glow / dimmed base / gradient sweep), and the
+                                         same resting stand-in away from the sung line in long lyrics. -->
+                                    <controls:LyricWordLayer ItemsSource="{Binding LiveWords}"
                                                   Classes="word-layer"
                                                   Classes.active="{Binding IsActive}"
                                                   IsVisible="{Binding ShowLiveWords}"
@@ -480,7 +484,7 @@
                                                 <controls:LyricWordWrapPanel Line="{Binding}" RightToLeft="{Binding IsRightToLeft}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
-                                    </ItemsControl>
+                                    </controls:LyricWordLayer>
                                     <controls:KaraokeRestingWords Words="{Binding Words}"
                                                                       RightToLeft="{Binding IsRightToLeft}"
                                                                   IsVisible="{Binding ShowRestingWords}"
@@ -518,7 +522,7 @@
 
                                 <!-- Background vocals (adlibs): smaller karaoke row under the
                                      main words, mirroring the lyrics page. -->
-                                <ItemsControl ItemsSource="{Binding BackgroundWords}"
+                                <controls:LyricWordLayer ItemsSource="{Binding BackgroundWords}"
                                               Classes="word-layer bg-vocals"
                                               Classes.active="{Binding IsActive}"
                                               Opacity="{Binding LineOpacity, Converter={StaticResource OpacityFloor}, ConverterParameter=0.3}"
@@ -544,11 +548,11 @@
                                             <controls:LyricWordWrapPanel Line="{Binding}" RightToLeft="{Binding IsRightToLeft}" Orientation="Horizontal" ItemsAlignment="{Binding Voice, Converter={StaticResource VoiceItemsAlign}}"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-                                </ItemsControl>
+                                </controls:LyricWordLayer>
 
                                 <!-- Romanization, then translation (Apple TTML layers, issue #78),
                                      mirroring the lyrics page. -->
-                                <ItemsControl ItemsSource="{Binding TransliterationWords}"
+                                <controls:LyricWordLayer ItemsSource="{Binding TransliterationWords}"
                                               Classes="word-layer romanization"
                                               Classes.active="{Binding IsActive}"
                                               Opacity="{Binding LineOpacity, Converter={StaticResource OpacityFloor}, ConverterParameter=0.3}"
@@ -574,7 +578,7 @@
                                             <controls:LyricWrapPanel Orientation="Horizontal" ItemsAlignment="{Binding TransliterationSide, Converter={StaticResource VoiceItemsAlign}}" RightToLeft="{Binding TransliterationIsRightToLeft}"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-                                </ItemsControl>
+                                </controls:LyricWordLayer>
                                 <controls:LyricTextBlock Text="{Binding Transliteration}"
                                            Classes="romanization-text"
                                            FontWeight="Bold"

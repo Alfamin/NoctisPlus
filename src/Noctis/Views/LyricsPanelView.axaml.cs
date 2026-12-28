@@ -167,7 +167,11 @@ public partial class LyricsPanelView : UserControl
             }
         };
 
-        PanelScrollViewer.PointerWheelChanged += OnUserScroll;
+        // handledEventsToo: SmoothScrollBehavior takes every wheel on its way down (tunnel) and
+        // marks it handled, so a plain subscription never ran and the list kept following.
+        PanelScrollViewer.AddHandler(PointerWheelChangedEvent, OnUserScroll, RoutingStrategies.Bubble, handledEventsToo: true);
+        // A clicked line is a "go here": follow again (raised before the line's seek command).
+        PanelItemsControl.AddHandler(Button.ClickEvent, OnLineClick);
         PanelScrollViewer.PropertyChanged += (_, e) =>
         {
             if (e.Property == ScrollViewer.OffsetProperty && e.NewValue is Vector v) MaybeScrollLyricsWindow(v);
@@ -531,7 +535,14 @@ public partial class LyricsPanelView : UserControl
 
     private void OnUserScroll(object? sender, PointerWheelEventArgs e)
     {
-        if (_isProgrammaticScroll) return;
+        // A wheel is always the reader, also while a glide runs (_isProgrammaticScroll): the
+        // glide stops and the list stays where the wheel takes it.
+        // Ctrl/⌘+wheel shifted the lyrics (OnLyricsOffsetWheel), it did not scroll.
+        if (e.Handled && SmoothScrollBehavior.HasCommandModifier(e)) return;
+        // A turn that cannot scroll (past an end) changes nothing, as on the page (LyricsScrollDriver.OnWheel).
+        var maxY = Math.Max(0, PanelScrollViewer.Extent.Height - PanelScrollViewer.Viewport.Height);
+        var y = PanelScrollViewer.Offset.Y;
+        if (Math.Abs(e.Delta.Y) < 0.01 || maxY <= 0 || (y <= 0 && e.Delta.Y > 0) || (y >= maxY && e.Delta.Y < 0)) return;
         CancelScrollAnimation();
         _followPaused = true;
 
@@ -574,6 +585,20 @@ public partial class LyricsPanelView : UserControl
         var middle = transform.Transform(new Point(0, line.Bounds.Height / 2)).Y;
         var top = PanelScrollViewer.Offset.Y;
         return middle >= top && middle <= top + PanelScrollViewer.Viewport.Height;
+    }
+
+    /// <summary>A line was clicked: its seek command runs next. Reading is over, so the list follows
+    /// again and the seek's line change glides to the clicked line (the 4 s wait was for reading).
+    /// The sung line clicked changes no line: glide back to it now.</summary>
+    private void OnLineClick(object? sender, RoutedEventArgs e)
+    {
+        if (!_followPaused) return;
+        CancelFollowResumeTimer();
+        SetFollowPaused(false);
+        if (_vm is { IsSyncTabSelected: true, ScrollLineIndex: >= 0 } vm
+            && e.Source is Control { DataContext: Noctis.Models.LyricLine line }
+            && vm.ScrollLineIndex < vm.LyricLines.Count && ReferenceEquals(vm.LyricLines[vm.ScrollLineIndex], line))
+            ScrollToLine(vm.ScrollLineIndex, force: true);
     }
 
     private void OnLyricsOffsetWheel(object? sender, PointerWheelEventArgs e)
