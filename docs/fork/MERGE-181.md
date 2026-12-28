@@ -1,7 +1,7 @@
 # Merge of upstream Noctis 1.8.1 into Noctis Plus (#324, 2026-12-28)
 
 Branch `merge-181` starts at `merge-180` (445684372, Codex's 1.8.0 merge and its follow-ups). Real merge of tag v1.8.1.
-After 1.8.1 upstream has only README, CI, Chocolatey and test-limit commits: not taken. Product version stays 2.9.0.
+After 1.8.1 upstream has only README, CI, Chocolatey and test-limit commits: not taken. Released as 2.10.0.
 
 ## Every conflicted file
 

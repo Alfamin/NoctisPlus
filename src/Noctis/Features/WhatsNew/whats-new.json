@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "version": "2.10.0",
+      "added": [
+        { "icon": "PlaylistsIcon", "title": "Edit imported playlists", "line": "Add or remove any song, also ones you don't have", "top": true },
+        { "icon": "HomeIcon", "title": "New Home", "line": "Highlights of what you play, and your year as a story", "top": true },
+        { "icon": "AlbumsIcon", "title": "Genre pages", "line": "Coloured tiles, and a page for every genre", "top": true },
+        { "icon": "SidebarWishlistIcon", "title": "Wishlist", "line": "Keep albums and songs you want for later" },
+        { "icon": "SaveDiskIcon", "title": "Backup and restore", "line": "Automatic backups, and settings you can export" },
+        { "icon": "LyricsIcon", "title": "Lyrics Studio in three steps", "line": "Pick songs, check the timing, save" }
+      ],
+      "fixed": [
+        "Switching the lyrics source always switches, and the credit stays",
+        "Download and Play work again on a song that failed before",
+        "The mini player's lyrics follow the song",
+        "Shuffle goes on where it was after a restart",
+        "A song waiting for a bot is not asked for twice",
+        "Based on Noctis 1.8.1"
+      ]
+    },
+    {
       "version": "2.9.0",
       "added": [
         { "icon": "PlaylistsIcon", "title": "Playlist folders", "line": "Sort your playlists into folders", "top": true },
