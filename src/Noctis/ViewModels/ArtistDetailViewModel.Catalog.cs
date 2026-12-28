@@ -160,7 +160,7 @@ public partial class ArtistDetailViewModel
         return list;
     }
 
-    [RelayCommand] private async Task PlayCatalogSong(ArtistCatalogSong? row)
+    [RelayCommand(AllowConcurrentExecutions = true)] private async Task PlayCatalogSong(ArtistCatalogSong? row)
     {
         if (row is not null && Streams && CatalogTrack(row) is { } picked)
         {
@@ -185,8 +185,8 @@ public partial class ArtistDetailViewModel
             RefreshCatalogDownloads();
         }
     }
-    [RelayCommand] private Task DownloadCatalogSongNow(ArtistCatalogSong? row) => DownloadCatalogSong(row, true);
-    [RelayCommand] private Task QueueCatalogDownload(ArtistCatalogSong? row) => DownloadCatalogSong(row, false);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task DownloadCatalogSongNow(ArtistCatalogSong? row) => DownloadCatalogSong(row, true);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task QueueCatalogDownload(ArtistCatalogSong? row) => DownloadCatalogSong(row, false);
     private async Task DownloadCatalogSong(ArtistCatalogSong? row, bool now)
     {
         if (row?.Song.Online is not { } song || _catalogOnline is not { } online) return;

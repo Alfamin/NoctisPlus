@@ -269,13 +269,28 @@ internal sealed class Downloads : IDisposable
         }
         Wake(); foreach (var item in held) Raise(item); return held.Length;
     }
+    private void RequeueLocked(Download item)
+    {
+        item.State = DownloadState.Queued; item.Error = ""; item.RetryAt = null; item.ConnectionRetries = 0; item.FinishIntoCache = false;
+        if (!_active.Contains(item)) Insert(item);
+    }
+    /// <summary>Owner #324: a failed song asked for again goes back into the queue in its turn.</summary>
+    public bool Requeue(Download item)
+    {
+        lock (_gate)
+        {
+            if (!_known.Contains(item) || item.State != DownloadState.Failed) return false;
+            RequeueLocked(item); SaveOrLog();
+        }
+        Wake(); Raise(item); return true;
+    }
     public void DownloadNext(Download item)
     {
         lock (_gate)
         {
             if (_known.Contains(item) && item.State==DownloadState.Failed)
             {
-                var priority=item.Priority;item.Priority=true;item.State=DownloadState.Queued;Insert(item);
+                var priority=item.Priority;item.Priority=true;item.State=DownloadState.Queued;item.ConnectionRetries=0;Insert(item);
                 try {Save();}catch{item.State=DownloadState.Failed;item.Priority=priority;_active.Remove(item);throw;}
             }
             if (!_active.Contains(item)) return;
@@ -325,7 +340,7 @@ internal sealed class Downloads : IDisposable
     public (string? Path, bool Pending) Keep(Download item, string libraryFolder)
     {
         libraryFolder = Path.GetFullPath(libraryFolder);
-        string? saved = null;
+        string? saved = null; var again = false;
         lock (_gate)
         {
             if (item.State is DownloadState.Saved or DownloadState.AlreadyThere) saved = item.SavedPath;
@@ -335,7 +350,17 @@ internal sealed class Downloads : IDisposable
                 SaveOrLog();
                 return (null, true);
             }
+            // Owner #324: a played song whose fetch failed had nothing to copy, so Download did nothing, for good.
+            // It is fetched again and joins the library once saved.
+            else if (_known.Contains(item) && item.State is DownloadState.Failed or DownloadState.Cancelled)
+            {
+                item.KeepIn = libraryFolder;
+                RequeueLocked(item);
+                SaveOrLog();
+                again = true;
+            }
         }
+        if (again) { Wake(); Raise(item); return (null, true); }
         if (saved is null || !File.Exists(saved)) return (null, false);
         // A failed copy (disk full, no permission) leaves the song streamed, so Add can be pressed again.
         var copy = CopyKept(saved, libraryFolder) ?? throw new IOException("The song could not be copied into " + libraryFolder + ". Check free space and the download folder; it is still in the stream cache.");

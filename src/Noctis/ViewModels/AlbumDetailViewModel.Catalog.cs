@@ -304,7 +304,7 @@ public partial class AlbumDetailViewModel
     }
     private void RefreshCatalogPlayback() { foreach (var row in CatalogMissing) row.Song.ApplyPlayback(_player); }
 
-    [RelayCommand] private Task DownloadCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row is null ? [] : [row], now: true);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task DownloadCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row is null ? [] : [row], now: true);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayCatalogSong(ArtistCatalogSong? row)
@@ -321,7 +321,7 @@ public partial class AlbumDetailViewModel
         try { CatalogNotice = ""; await _player.PlayOnlineAsync(online, song); CatalogNotice = ""; }
         catch (Exception ex) { CatalogNotice = ex.Message; }
     }
-    [RelayCommand] private Task QueueCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row is null ? [] : [row], now: false);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task QueueCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row is null ? [] : [row], now: false);
 
     /// <summary>Every song of the album the library lacks, into the download queue (in album order).</summary>
     [RelayCommand(CanExecute = nameof(CanDownloadMissing))]

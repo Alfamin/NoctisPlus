@@ -170,6 +170,7 @@ internal static class BotLibraryTests
         }
         Check.True(TelegramAccount.IsBrokenSession(new RpcException(-503, "BadMsgNotification 48")), "bad_msg_notification is a broken session");
         Check.True(TelegramAccount.IsBrokenSession(new AggregateException(new ObjectDisposedException("WTelegram.Client was disposed"))), "so is a disposed client, wrapped");
+        Check.True(TelegramAccount.IsBrokenSession(new WTelegram.WTException("Could not read payload length : Connection shut down")), "a connection shut down under the call is one too (#324)");
         Check.True(!TelegramAccount.IsBrokenSession(new RpcException(420, "FLOOD_WAIT_X", 30)), "a flood wait is not");
         Check.True(!TelegramAccount.IsBrokenSession(new ObjectDisposedException("MemoryStream")), "nor a disposed stream");
         chats.Ready = false;

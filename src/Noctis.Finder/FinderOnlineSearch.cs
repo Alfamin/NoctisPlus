@@ -503,6 +503,8 @@ internal sealed partial class FinderOnlineSearch : IOnlineMusicSearch, IOnlineCa
         if (wanted.Count == 0) return "Search again, then choose the song.";
         var queued = await _actions.QueueAsync(wanted, priority: now, ct).ConfigureAwait(false);
         if (queued.Added + queued.Existing == 0) return queued.Owned > 0 ? "Already in your library." : "Nothing to download.";
+        // Owner #324: a second click right after a failure is not asked again; say why instead of nothing at all.
+        if (songs.Count == 1 && StatusOf(songs[0]) is { State: OnlineDownloadState.Failed, Message: { Length: > 0 } why }) return why;
         return now ? "Downloading." : "Added to downloads.";
     }
 

@@ -525,6 +525,9 @@ internal sealed class TelegramAccount : ITelegramSignIn, IDisposable
         ObjectDisposedException disposed => disposed.ObjectName?.Contains("WTelegram", StringComparison.Ordinal) == true
             || disposed.Message.Contains("WTelegram.Client", StringComparison.Ordinal),
         RpcException rpc => rpc.Message.StartsWith("BadMsgNotification", StringComparison.Ordinal),
+        // Owner #324 (live 12-27): the far side closed the connection ("Could not read payload length : Connection shut down"):
+        // the song was marked failed instead of going again on a new connection.
+        WTException wire when wire is not RpcException && wire.Message.Contains("Connection shut down", StringComparison.Ordinal) => true,
         AggregateException all => all.InnerExceptions.Any(IsBrokenSession),
         _ => IsBrokenSession(ex.InnerException),
     };

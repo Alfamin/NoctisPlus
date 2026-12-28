@@ -390,8 +390,8 @@ public sealed partial class ForYouShelfViewModel : ObservableObject, IDisposable
         foreach (var row in Picks) if (row.Song.Online is { } song) row.Song.Apply(_online.StatusOf(song));
     }
 
-    [RelayCommand] private Task Download(ForYouPick? pick) => DownloadAsync(pick, true);
-    [RelayCommand] private Task QueueDownload(ForYouPick? pick) => DownloadAsync(pick, false);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task Download(ForYouPick? pick) => DownloadAsync(pick, true);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task QueueDownload(ForYouPick? pick) => DownloadAsync(pick, false);
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task Play(ForYouPick? pick)
     {

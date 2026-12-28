@@ -205,8 +205,8 @@ public partial class PlaylistViewModel
         catch (Exception ex) { CatalogNotice = ex.Message; }
     }
 
-    [RelayCommand] private Task DownloadCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row, now: true);
-    [RelayCommand] private Task QueueCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row, now: false);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task DownloadCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row, now: true);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task QueueCatalogSong(ArtistCatalogSong? row) => DownloadCatalogAsync(row, now: false);
 
     private async Task DownloadCatalogAsync(ArtistCatalogSong? row, bool now)
     {

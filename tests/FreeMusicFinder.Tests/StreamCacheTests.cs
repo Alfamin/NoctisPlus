@@ -19,6 +19,7 @@ internal static class StreamCacheTests
         Choices(); Folders(); Purging(); Copying(); PhoneRoomAndPaths(); ParallelFileChecks();
         await PhonePlayNeverSaves();
         await PlayedSongsStayOutOfTheLibrary();
+        await DownloadAfterAFailure();
         await AddWhileStillDownloading();
         await KeepSurvivesRestart();
         Exclusions();
@@ -208,6 +209,34 @@ internal static class StreamCacheTests
             Check.True(again.KeepIn is null, "and the song stays played-only, so Add can be pressed again");
         }
         finally { OnlineMusicSearch.FileSaved -= Saved; }
+    }
+
+    private static async Task DownloadAfterAFailure()
+    {
+        Check.Section("#324 Download on a song that failed before starts it again, also after a restart");
+        var root = Check.NewFolder("stream-failed"); var cache = Path.Combine(root, "cache"); var library = Path.Combine(root, "library");
+        var store = Path.Combine(root, "queue.json"); var fail = true;
+        BotTrack Make(MusicRequest r) => new(r.Title, r.Artist, null, r.Artist + " - " + r.Title, async (output, _, ct) =>
+        {
+            if (fail) throw new InvalidOperationException("no luck");
+            await output.WriteAsync("fLaC test data"u8.ToArray(), ct); return "flac";
+        }) { Request = r };
+        DiscoveryActions Actions(Downloads d) => new(new SpotifyPlaylistTests.Library(), d, Make, () => library, () => true);
+        CatalogSong played = DiscoveryTests.Song("deezer:1", "Played"), listed = DiscoveryTests.Song("deezer:2", "Listed");
+        using (var queue = new Downloads(_ => { }, store, Make) { CacheFolder = cache })
+        {
+            await Actions(queue).QueueAsync([played], true, default, stream: true);
+            await Actions(queue).QueueAsync([listed], false, default);
+            await Check.UntilAsync(() => queue.History.Count == 2 && queue.History.All(d => d.State == DownloadState.Failed), "a played song and a listed one both fail");
+        }
+        fail = false;
+        using (var queue = new Downloads(_ => { }, store, Make) { CacheFolder = cache })
+        {
+            await Actions(queue).QueueAsync([played], true, default);
+            await Check.UntilAsync(() => Directory.Exists(library) && Directory.EnumerateFiles(library, "*Played*.flac").Any(), "Download fetches the played song that failed, into the library");
+            await Actions(queue).QueueAsync([listed], false, default);
+            await Check.UntilAsync(() => Directory.EnumerateFiles(library, "*Listed*.flac").Any(), "Add to downloads starts the listed song that failed");
+        }
     }
 
     private static async Task AddWhileStillDownloading()

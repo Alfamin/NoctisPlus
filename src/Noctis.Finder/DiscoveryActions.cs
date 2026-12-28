@@ -79,9 +79,16 @@ internal sealed class DiscoveryActions(IPlaylistLibrary library, Downloads downl
                 if (match.Download is {} current)
                 {
                     // Owner #87: a played-only song joins the library from its cached copy (or once it is saved), not by a new download.
-                    if (!stream && downloads.IsCached(current) && current.KeepIn is null) { downloads.Keep(current, target); added++; continue; }
+                    if (!stream && downloads.IsCached(current) && current.KeepIn is null) 
+                    {
+                        downloads.Keep(current, target); added++;
+                        if (priority && current.IsActive) downloads.DownloadNext(current);
+                        continue;
+                    }
                     // Owner #29: a burst of clicks on a song that just failed retries it once, not once per click.
                     if (priority && (current.IsActive || current.State == DownloadState.Failed && !JustFailed(current))) downloads.DownloadNext(current);
+                    // Owner #324: "Add to downloads" on a song that failed only said so; it goes back into the queue.
+                    else if (!priority && current.State == DownloadState.Failed) downloads.Requeue(current);
                     existing++; continue;
                 }
                 var request = track(song.Request);

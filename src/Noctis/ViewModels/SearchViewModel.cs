@@ -613,7 +613,7 @@ public sealed partial class SearchViewModel : ViewModelBase, ISearchable, IDispo
         _player.PlayFromRow(tracks, tracks.IndexOf(track));
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task DownloadSong(SearchSongItem? item)
     {
         if (item?.Online is not { } song || _source is not { } source) return;
@@ -624,7 +624,7 @@ public sealed partial class SearchViewModel : ViewModelBase, ISearchable, IDispo
         RefreshDownloadStates();
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task QueueSongDownload(SearchSongItem? item)
     {
         if (item?.Online is not { } song || _source is not { } source) return;
