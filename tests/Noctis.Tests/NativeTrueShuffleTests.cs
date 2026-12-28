@@ -87,6 +87,34 @@ public class NativeTrueShuffleTests
         Assert.Empty(rig.Player.ShuffleStatus);
     }
 
+    [AvaloniaTheory] // Owner #305: the queue came back after a restart, but as a plain one: the shuffle mode and its songs were gone.
+    [InlineData(PlayerShuffleMode.EqualChance, true)]
+    [InlineData(PlayerShuffleMode.Discovery, false)]
+    public void Restart_CarriesTheShuffleOn_WithTheSameQueue(PlayerShuffleMode mode, bool wholeLibrary)
+    {
+        using var rig = new Rig(12); rig.Start(); rig.Player.RepeatMode = RepeatMode.All;
+        rig.Choose(mode, wholeLibrary ? ShuffleScope.WholeLibrary : ShuffleScope.CurrentQueue);
+        var session = rig.Service.Session()!;
+        var queue = rig.Player.UpNext.Select(t => t.Id).ToList();
+        Assert.NotEmpty(queue);
+        rig.Data.Queue = System.Text.Json.JsonSerializer.Deserialize<QueueState>(System.Text.Json.JsonSerializer.Serialize(new QueueState
+        { CurrentTrackId = rig.Player.CurrentTrack!.Id, UpNextIds = queue, RepeatMode = rig.Player.RepeatMode, DesktopShuffle = session }));
+
+        var player = new PlayerViewModel(new FakeAudioPlayer(), rig.Library, rig.Data, new FakeAnimatedCoverService());
+        using var service = new TrueShuffleService(new ShuffleQueue(player, rig.Library, () => true, () => null), rig.Data.DataDirectory) { WindowSize = 5, RefillAt = 2 };
+        Pump(player.RestoreQueueStateAsync());               // the feature starts after the queue is back, as in the app
+        service.Start(null, Path.Combine(rig.Data.DataDirectory, "plugin-data", "restart"));
+        Pump(service.Pending);
+        Assert.Equal(mode, player.ShuffleMode);
+        Assert.Equal(queue, player.UpNext.Take(queue.Count).Select(t => t.Id));
+        while (player.UpNext.Count > 2) player.UpNext.RemoveAt(0);
+        player.NextCommand.Execute(null); Dispatcher.UIThread.RunJobs(); Pump(service.Pending); Dispatcher.UIThread.RunJobs();
+        Assert.True(player.UpNext.Count > 2, "the shuffle goes on with new songs");
+        Pump(service.SelectAsync(PlayerShuffleMode.Off));
+        Assert.Equal(RepeatMode.All, player.RepeatMode);     // the user's own setting comes back when the shuffle ends
+        player.StopAndClear("test complete");
+    }
+
     [AvaloniaFact]
     public void RapidModeClicks_CancelEarlierPreparation_LatestClickWins_OffCancelsToo()
     {

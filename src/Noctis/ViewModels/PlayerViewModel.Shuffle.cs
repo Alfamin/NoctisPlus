@@ -19,6 +19,25 @@ public partial class PlayerViewModel
 
     public bool IsShuffleLit => ShuffleMode != PlayerShuffleMode.Off || IsShuffleEnabled;
     public bool IsForYouShuffle => ShuffleMode == PlayerShuffleMode.ForYou;
+    // Owner #305: the True Shuffle mode and its songs survive a restart. The queue is restored before or after the feature starts.
+    private (SavedShuffle Saved, Func<Guid, Track?> Resolve, Guid? Current)? _shuffleToRestore;
+
+    private SavedShuffle? ShuffleToSave() => NativeShuffle?.Session() ?? (_shuffleToRestore is { } waiting && waiting.Current == CurrentTrack?.Id ? waiting.Saved : null);
+
+    private void RestoreShuffle(SavedShuffle? saved, Func<Guid, Track?> resolve)
+    {
+        _shuffleToRestore = saved is null ? null : (saved, resolve, CurrentTrack?.Id);
+        ResumeShuffle();
+    }
+
+    /// <summary>Carries the saved session on, once: the restored queue stays as it is. Nothing when something else plays by now.</summary>
+    internal void ResumeShuffle()
+    {
+        if (NativeShuffle is not { } shuffle || _shuffleToRestore is not { } waiting) return;
+        _shuffleToRestore = null;
+        if (waiting.Current == CurrentTrack?.Id) shuffle.Resume(waiting.Saved, waiting.Resolve);
+    }
+
     internal event Func<bool>? ShuffleMenuRequested;
     internal bool RequestShuffleModes()
     {

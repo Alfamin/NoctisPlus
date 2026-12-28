@@ -85,7 +85,37 @@ internal sealed class TrueShuffleService : IDisposable
         // Only For you awaits listening-history import. Uniform/no-repeat modes do not need it.
         _listenLoad = LoadListensAsync(listens);
         _tick.Start();
+        Player.ResumeShuffle();
     }
+
+    /// <summary>The running session, to be saved with the queue; null when there is none.</summary>
+    internal SavedShuffle? Session() => _roll is not { } roll ? null : new(roll.Mode.ToString(), roll.Scope.ToString(), roll.SkipDisliked,
+        roll.Members?.Select(t => t.Id).ToList(), Manual().Select(t => t.Id).ToList(), roll.Playlist,
+        _preferences?.Repeat ?? Player.RepeatMode, _preferences?.Autoplay ?? Player.AutoplayEnabled);
+
+    /// <summary>Owner #305: goes on with the session saved at the last close. The restored queue is kept as it is; more songs are
+    /// planned from the same source once it runs low.</summary>
+    internal void Resume(SavedShuffle saved, Func<Guid, Track?> resolve)
+    {
+        if (!_enabled || _roll is not null || Player.IsShuffleBusy || !Enum.TryParse<ShuffleMode>(saved.Mode, out var mode) || !Enum.IsDefined(mode)
+            || !Enum.TryParse<ShuffleScope>(saved.Scope, out var scope) || !Enum.IsDefined(scope)) return;
+        var members = saved.Members?.Select(resolve).OfType<Track>().ToList();
+        if (members is { Count: 0 }) return;
+        _ownChange = true;
+        try
+        {
+            _preferences = (saved.Repeat, saved.Autoplay);
+            Player.RepeatMode = RepeatMode.Off; Player.AutoplayEnabled = false;
+            var manual = saved.Manual.ToHashSet();
+            _queue.BeginSession(Player.UpNext.Where(t => !manual.Contains(t.Id)));
+            _roll = new(mode, scope, saved.SkipDisliked, members, [], 0, new()) { Playlist = saved.Playlist };
+            Player.ShuffleMode = ToPlayer(mode);
+        }
+        finally { _ownChange = false; }
+        Pending = RefillWhenLoadedAsync(_revision);
+    }
+
+    private async Task RefillWhenLoadedAsync(int revision) { await _load; if (_enabled && revision == _revision) await RefillAsync(); }
 
     private async Task LoadCyclesAsync(CycleStore store)
     {

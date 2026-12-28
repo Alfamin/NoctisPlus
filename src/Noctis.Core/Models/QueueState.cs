@@ -39,6 +39,9 @@ public class QueueState
     public List<Guid> MobileShuffleManualIds { get; set; } = new();
     public bool MobileShuffleQueueCleared { get; set; }
 
+    /// <summary>Owner #305 (PC): the True Shuffle session running when the app closed, or null.</summary>
+    public SavedShuffle? DesktopShuffle { get; set; }
+
     /// <summary>Whether output was muted when the app closed.</summary>
     public bool IsMuted { get; set; }
 
@@ -133,3 +136,7 @@ public class QueuePositionState
     /// <summary>Playback position within that track.</summary>
     public double PositionSeconds { get; set; }
 }
+
+/// <summary>A True Shuffle session as saved with the queue. <paramref name="Members"/>: its songs; null for the whole library.
+/// <paramref name="Manual"/>: the user's own queued songs. <paramref name="Repeat"/>/<paramref name="Autoplay"/>: what it gives back when it ends.</summary>
+public sealed record SavedShuffle(string Mode, string Scope, bool SkipDisliked, List<Guid>? Members, List<Guid> Manual, Guid? Playlist, RepeatMode Repeat, bool Autoplay);

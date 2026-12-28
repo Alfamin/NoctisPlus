@@ -3111,6 +3111,7 @@ public partial class PlayerViewModel : ViewModelBase, IDiscScratchTarget
             HistoryIds = History.Select(t => t.Id).ToList(),
             RepeatMode = RepeatMode,
             IsShuffleEnabled = IsShuffleEnabled,
+            DesktopShuffle = ShuffleToSave(),
             ExtensionData = _queueExtensionData,
             IsMuted = IsMuted,
             RepeatCycleIds = _repeatCycleTracks.Select(t => t.Id).ToList(),
@@ -3187,6 +3188,7 @@ public partial class PlayerViewModel : ViewModelBase, IDiscScratchTarget
                 HistoryIds = History.Select(t => t.Id).ToList(),
                 RepeatMode = RepeatMode,
                 IsShuffleEnabled = IsShuffleEnabled,
+                DesktopShuffle = ShuffleToSave(),
                 ExtensionData = _queueExtensionData,
                 IsMuted = IsMuted,
                 RepeatCycleIds = _repeatCycleTracks.Select(t => t.Id).ToList(),
@@ -3229,6 +3231,7 @@ public partial class PlayerViewModel : ViewModelBase, IDiscScratchTarget
         // unknown to the library, so they are re-read from their saved files.
         var external = await ResolveSavedExternalTracksAsync(state);
         ApplyQueueState(state, id => _library.GetTrackById(id) ?? external.GetValueOrDefault(id));
+        RestoreShuffle(state.DesktopShuffle, id => _library.GetTrackById(id) ?? external.GetValueOrDefault(id));
         _ = RefreshMissingMarksAsync(); // GitHub #154: songs whose file went while the app was closed
     }
 
