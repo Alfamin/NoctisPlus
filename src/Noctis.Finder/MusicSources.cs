@@ -109,6 +109,9 @@ internal sealed class MusicSources
     private readonly Func<bool> _preferFlac;
     private readonly Func<AudioQuality>? _quality;
     private readonly Func<string>? _firstBot;
+    /// <summary>Owner #298: the bots that already said no to a song still waiting for the other one. The wait ended, the first
+    /// bot was asked the same question again, the other was resting again, and so on: a loop that never reached it.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HashSet<string>> _declined = new(StringComparer.Ordinal);
     /// <summary>Owner #105: the files the bots already sent, looked at before either bot is asked.</summary>
     internal IChatFiles? Chats { get; set; }
     /// <param name="allowMp3">Whether an MP3 is taken when no bot has the recording in FLAC (a leak, say). Asked per song.</param>
@@ -246,6 +249,8 @@ internal sealed class MusicSources
         try
         {
             CheckGlobal(); var errors = new List<string>();
+            var asked = (request.Loose ? "loose|" : "") + request.Identity; // the second-chance pass asks another question
+            var declined = _declined.GetOrAdd(asked, _ => new(StringComparer.Ordinal));
             var qualityErrors = await ConfigureQualityAsync(progress, ct, preferred).ConfigureAwait(false);
             Trace($"fetch \"{request.Title}\": quality checked at {clock.Elapsed.TotalSeconds:0.0} s ({qualityErrors.Count} unconfirmed)");
             if (preferred is not null) request = request with { Quality = preferred };
@@ -255,6 +260,7 @@ internal sealed class MusicSources
             foreach (var source in InPreferredOrder().OrderBy(s => qualityErrors.ContainsKey(s.Id) ? 1 : 0)
                 .ThenBy(s => _firstBot is not null ? 0 : request.CachedFrom == s.Id ? 0 : request.Selection?.Provider == s.Id ? 1 : request.PreferredSource == s.Id ? 2 : 3))
             {
+                lock (declined) if (declined.Contains(source.Id)) { errors.Add(source.Id + " does not have it."); continue; }
                 // A changed settings keyboard must not disable both download providers.
                 // Confirmed providers go first. A responsive unconfirmed one can still supply
                 // the requested format, which is checked below; rate limits are still kept.
@@ -333,7 +339,7 @@ internal sealed class MusicSources
                 catch(System.Net.Sockets.SocketException ex)
                 {throw;}
                 catch (Exception ex) when (ex is TimeoutException or BotAnswerException or TrackUnavailableException or StaleSelectionException)
-                { errors.Add(source.Id + ": " + ex.Message); Trace($"fetch \"{request.Title}\": {source.Id} failed at {clock.Elapsed.TotalSeconds:0.0} s: {ex.Message}"); _notice(source.Id + " could not supply “" + request.Title + "”; trying the backup."); }
+                { if (!haveMp3) lock (declined) declined.Add(source.Id); errors.Add(source.Id + ": " + ex.Message); Trace($"fetch \"{request.Title}\": {source.Id} failed at {clock.Elapsed.TotalSeconds:0.0} s: {ex.Message}"); _notice(source.Id + " could not supply “" + request.Title + "”; trying the backup."); }
             }
             // A bot that is waiting out a limit (not asked, or it just said so) may still have FLAC: the song waits for it.
             if (haveMp3 && !skipped && output is AskOnlyStream) return "mp3";
@@ -345,7 +351,9 @@ internal sealed class MusicSources
                 _notice("No FLAC of “" + request.Title + "” was found; the MP3 was saved instead.");
                 return "mp3";
             }
-            if (_sources.Any(s => Cooling(s.Id))) throw Waiting();
+            // Only a bot that has not answered for this song is worth waiting for; once each has said no, it fails cleanly.
+            lock (declined) if (_sources.Any(s => Cooling(s.Id) && !declined.Contains(s.Id))) throw Waiting();
+            _declined.TryRemove(asked, out _);   // asked again by hand: both are tried anew
             throw new TrackUnavailableException("Neither bot supplied a matching " + (preferred == AudioQuality.MP3 ? "MP3" : allowMp3 ? "FLAC or MP3" : "FLAC") + " recording. " + string.Join(" ", errors));
         }
         finally { _gate.Release(); }

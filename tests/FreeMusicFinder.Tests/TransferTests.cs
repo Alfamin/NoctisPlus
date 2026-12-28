@@ -241,6 +241,20 @@ internal static class TransferTests
         var brokenBackup=new Source("Music Hunters"){Fetch=(_,_)=>throw new TrackUnavailableException("No recording")};
         var blocked=new MusicSources(new Source("DeezLoad"){Fetch=(_,_)=>throw new SourceLimitException("DeezLoad","Quota",DateTimeOffset.UtcNow.AddMinutes(1))},brokenBackup,_=>{});
         await Check.ThrowsAsync<SourcesWaitingException>(()=>blocked.FetchAsync(new("Song","Artist"),output,null,default),"backup miss still preserves a track for the primary's reset");
+        {
+            // Owner #298 (Juice WRLD "Used and Abused"): one bot said no, the other was resting: the first was asked again and again.
+            var clock=DateTimeOffset.UtcNow;var rested=false;int asksNo=0,asksResting=0; // the second-chance pass (#93) asks both again with plainer names: not counted
+            var no=new Source("Music Hunters"){Fetch=(r,_)=>{if(!r.Loose)asksNo++;throw new TrackUnavailableException("nothing found");}};
+            var resting=new Source("DeezLoad"){Fetch=(r,_)=>{if(!r.Loose)asksResting++;if(rested)throw new TrackUnavailableException("nothing found");throw new SourceLimitException("DeezLoad","limit",clock.AddMinutes(5));}};
+            var loop=new MusicSources(no,resting,_=>{},now:()=>clock);
+            await Check.ThrowsAsync<SourcesWaitingException>(()=>loop.FetchAsync(new("Unreleased","Artist"),output,null,default),"a song waits for the bot that is resting");
+            clock=clock.AddMinutes(6);rested=true;
+            await Check.ThrowsAsync<TrackUnavailableException>(()=>loop.FetchAsync(new("Unreleased","Artist"),output,null,default),"once the other bot said no too, the song fails cleanly");
+            Check.True(asksNo==1,"the bot that said no is not asked the same thing again (#298)");
+            Check.True(asksResting==2,"the bot that was resting is really asked");
+            await Check.ThrowsAsync<TrackUnavailableException>(()=>loop.FetchAsync(new("Unreleased","Artist"),output,null,default),"asked again by hand, it fails again");
+            Check.True(asksNo==2,"and by hand both bots are tried anew");
+        }
     }
     private static async Task DurableHandoff()
     {
