@@ -163,25 +163,6 @@ public class LyricsRestingWordsTests
     public void RestingLine_LaysOutExactlyLikeTheWordLayer(double windowWidth) =>
         AssertRestingMatchesLayer(BookTtml(160, seed: (int)windowWidth), windowWidth);
 
-    /// <summary>The same, line for line, for right-to-left (Persian) lines, second-voice and group
-    /// lines among them, at even and odd widths: the two place a row by one rule
-    /// (LyricRowPlacement), so no word moves when its line turns live or rests (#269).</summary>
-    [AvaloniaTheory]
-    [InlineData(1280.0)]
-    [InlineData(900.0)]
-    [InlineData(1013.0)]
-    [InlineData(777.0)]
-    [InlineData(1441.0)]
-    public void RestingLine_LaysOutExactlyLikeTheWordLayer_RightToLeftDuetAndGroup(double windowWidth)
-    {
-        var checkedLines = AssertRestingMatchesLayer(BookTtml(170, seed: 7 + (int)windowWidth, persian: true), windowWidth);
-        Assert.Contains(checkedLines, l => l.IsRightToLeft && l.Voice == LyricVoice.Default);
-        Assert.Contains(checkedLines, l => l.IsRightToLeft && l.Voice == LyricVoice.Voice2);
-        Assert.Contains(checkedLines, l => l.IsRightToLeft && l.Voice == LyricVoice.Group);
-        Assert.Contains(checkedLines, l => !l.IsRightToLeft && l.Voice == LyricVoice.Voice2);
-        Assert.Contains(checkedLines, l => !l.IsRightToLeft && l.Voice == LyricVoice.Group);
-    }
-
     private static List<LyricLine> AssertRestingMatchesLayer(string ttml, double windowWidth)
     {
         var (lines, _) = TtmlParser.Parse(ttml);

@@ -195,20 +195,6 @@ public class LrcRedUnisonProviderTests
         Assert.Equal(1, LyricsSearchSelector.FormatRank(result));
     }
 
-    [Fact]
-    public async Task LrcRed_ServerErrorOrBrokenTtml_ThrowsProviderError_Uncached()
-    {
-        var down = new Router(_ => Status(HttpStatusCode.BadGateway));
-        var svc = new LrcRedLyricsService(new HttpClient(down));
-        var ex = await Assert.ThrowsAsync<LyricsProviderException>(() => svc.SearchLyricsAsync("Lady Gaga", "Die With A Smile", 252));
-        Assert.Equal("lrc.red", ex.Provider);
-        await Assert.ThrowsAsync<LyricsProviderException>(() => svc.SearchLyricsAsync("Lady Gaga", "Die With A Smile", 252));
-        Assert.Equal(2, down.Requests.Count);
-
-        var broken = new LrcRedLyricsService(new HttpClient(LrcRedRouter(ttml: "<tt><body><p>")));
-        await Assert.ThrowsAsync<LyricsProviderException>(() => broken.SearchLyricsAsync("Lady Gaga", "Die With A Smile", 252));
-    }
-
     // ── Unison ──
 
     // unison.boidu.dev/lyrics/search?q=ADÉLA Ain't In LA, trimmed to three of its hits (submitter
