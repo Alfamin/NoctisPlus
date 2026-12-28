@@ -205,7 +205,7 @@
                                             CornerRadius="8"
                                             ClipToBounds="True"
                                             VerticalAlignment="Center">
-                                        <controls:CachedImage SourcePath="{Binding Track.AlbumArtworkPath}"
+                                        <controls:CachedImage SourcePath="{Binding CoverPath}"
                                                               DecodeWidth="128"
                                                               Stretch="UniformToFill" />
                                     </Border>
@@ -242,6 +242,11 @@
                                             IsVisible="{Binding IsInPlaylist}">
                                         <TextBlock Text="{loc:T AddSongs.Added}"
                                                    FontSize="10.5" FontWeight="SemiBold" Opacity="0.75" />
+                                    </Border>
+
+                                    <!-- Owner #325: not in the library; it streams or downloads like the import's own. -->
+                                    <Border Grid.Column="2" Classes="as-tag" Margin="0,0,10,0" IsVisible="{Binding ShowOnlineTag}">
+                                        <TextBlock Text="Online" FontSize="10.5" FontWeight="SemiBold" Opacity="0.75" />
                                     </Border>
 
                                     <!-- Selection indicator -->

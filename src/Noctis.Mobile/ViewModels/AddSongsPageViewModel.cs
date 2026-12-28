@@ -70,7 +70,33 @@ public sealed partial class AddSongsPageViewModel : MobilePage
 
     [ObservableProperty] private string _filterText = string.Empty;
 
-    partial void OnFilterTextChanged(string value) => Apply();
+    partial void OnFilterTextChanged(string value) { _online = []; Apply(); OnlineTask = FindOnlineAsync(value.Trim()); }
+
+    // Owner #325: an imported playlist also takes songs the library lacks: the catalog's answers follow the library's.
+    private List<AddSongRow> _online = [];
+    private CancellationTokenSource? _onlineStop;
+    internal Task OnlineTask { get; private set; } = Task.CompletedTask;
+
+    private async Task FindOnlineAsync(string query)
+    {
+        _onlineStop?.Cancel();
+        if (query.Length < 2 || _done || Shell.OnlineSearch is not { } source || source.PlaylistImports?.CanEdit(_playlist.Id) != true) return;
+        var stop = _onlineStop = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(350, stop.Token);
+            var found = await Noctis.Services.Search.OnlineStandIn.SearchAsync(source, query, stop.Token);
+            Shell.Marshal(() =>
+            {
+                if (stop.IsCancellationRequested || _done) return;
+                var listed = source.PlaylistImports.Read(_playlist.Id)?.Entries.Select(e => e.Song?.Id).OfType<string>().ToHashSet() ?? [];
+                _online = found.Select(t => _picked.FirstOrDefault(r => r.Track.Id == t.Id)
+                    ?? new AddSongRow(t, t.PendingStream is Noctis.ViewModels.PendingStream p && listed.Contains(p.Song.Id))).ToList();
+                Apply();
+            });
+        }
+        catch (OperationCanceledException) { }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeaderText), nameof(HasPicked))]
@@ -96,7 +122,7 @@ public sealed partial class AddSongsPageViewModel : MobilePage
             var match = new MobileSearch.Matcher(FilterText);
             rows = rows.Where(r => match.HitTrack(r.Track));
         }
-        MobileLibrary.ReplaceIfChanged(Rows, rows.ToList());
+        MobileLibrary.ReplaceIfChanged(Rows, rows.Concat(_online).ToList());
         OnPropertyChanged(nameof(ShowEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }
@@ -120,11 +146,13 @@ public sealed partial class AddSongsPageViewModel : MobilePage
     {
         if (_done) return;
         _done = true;
+        _onlineStop?.Cancel();
         var tracks = PickedTracks;
         var playlist = Playlist;
         Shell.GoBack();
         if (tracks.Count == 0 || !CanAddTo(playlist)) return;
-        await Shell.Library.AddToPlaylistAsync(playlist, tracks);
+        try { await Shell.Library.AddToPlaylistAsync(playlist, tracks); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Shell.Player.Notice = OnlineResultsViewModel.Short(ex); return; }
         Shell.Player.Notice = Loc.T("Mobile.AddedTo", playlist.Name);
     }
 
@@ -134,6 +162,7 @@ public sealed partial class AddSongsPageViewModel : MobilePage
     {
         if (_done) return;
         _done = true;
+        _onlineStop?.Cancel();
         Shell.GoBack();
     }
 }

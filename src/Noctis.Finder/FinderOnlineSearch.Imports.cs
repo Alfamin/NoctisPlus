@@ -48,6 +48,11 @@ internal sealed partial class FinderOnlineSearch
             var job = _imports.Jobs.FirstOrDefault(j => j.LibraryId == playlistId);
             return job is null ? Task.CompletedTask : _imports.RemoveAsync(job);
         }
+        public bool CanEdit(Guid playlistId) => _imports.CanEdit(playlistId);
+        public Task EditedAsync(Guid playlistId) => _imports.EditedAsync(playlistId);
+        public void SetRemoved(Guid playlistId, IEnumerable<int> positions, bool removed) => _imports.SetRemoved(playlistId, positions, removed);
+        public Task<int> AddSongsAsync(Guid playlistId, IReadOnlyList<OnlineSong> songs) => _imports.AddAsync(playlistId, songs
+            .Where(s => _source._songs.ContainsKey(s.Id)).Select(s => (_source._songs[s.Id], s.ArtworkUrl, s.Album)).ToArray());
         public void Dispose() => _imports.Changed -= Forward;
     }
 }

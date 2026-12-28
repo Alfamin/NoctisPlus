@@ -24,6 +24,13 @@ internal sealed class PhonePlaylistLibrary(ILibraryService library, LibraryViewM
         return Task.FromResult(songs);
     }
 
+    public async Task<IReadOnlyList<Guid>?> CurrentAsync(Guid id)
+    {
+        IReadOnlyList<Guid>? ids = null;
+        await onUi(async () => ids = await playlists.PlaylistTrackIdsAsync(id)).ConfigureAwait(false);
+        return ids;
+    }
+
     public Task ApplyAsync(Guid id, string name, string url, IReadOnlyList<Guid> tracks, bool create,
         IReadOnlyList<Guid> expected, IReadOnlyList<Guid>? remappedExpected = null)
     {

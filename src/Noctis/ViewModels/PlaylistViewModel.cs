@@ -452,7 +452,10 @@ public partial class PlaylistViewModel : ViewModelBase, ILocalSearchable, IDispo
 
     private static void FillPage<T>(BulkObservableCollection<T> page, List<T> slice) where T : class
     {
-        if (!page.SequenceEqual(slice, ReferenceEqualityComparer.Instance) && !PatchPage(page, slice)) page.ReplaceAll(slice);
+        if (page.SequenceEqual(slice, ReferenceEqualityComparer.Instance)) return;
+        // An import's list arriving after its owned songs is a new page, not an edit of a few rows.
+        var importArrives = slice.Any(row => row is not Track) && page.All(row => row is Track);
+        if (importArrives || !PatchPage(page, slice)) page.ReplaceAll(slice);
     }
 
     private void SyncPage()
@@ -1412,6 +1415,7 @@ public partial class PlaylistViewModel : ViewModelBase, ILocalSearchable, IDispo
         await _persistence.SavePlaylistsAsync(_sidebar.Playlists.ToList());
         CtrlSelectedTracks.Clear();
         CtrlSelectedRows.Clear();
+        FollowImportEdit();
     }
 
     private static void RemovePlaces<T>(IList<T> list, IEnumerable<int> places)
@@ -1439,7 +1443,7 @@ public partial class PlaylistViewModel : ViewModelBase, ILocalSearchable, IDispo
     // comes back twice, none goes to the wrong playlist).
 
     private sealed record PlaylistEdit(Playlist Playlist, List<Guid> Before, List<Guid> After,
-        Dictionary<Guid, DateTime> RemovedAddedAt);
+        Dictionary<Guid, DateTime> RemovedAddedAt, IReadOnlyList<int>? Missing = null);
 
     /// <summary>How many steps back Ctrl+Z can go.</summary>
     internal const int UndoDepth = 30;
@@ -1484,6 +1488,15 @@ public partial class PlaylistViewModel : ViewModelBase, ILocalSearchable, IDispo
             ClearEditHistory();
             return false;
         }
+        // Owner #325: a song the library lacks, taken out of an imported playlist's own list.
+        if (edit.Missing is { } missing)
+        {
+            try { _streamingImports?.SetRemoved(PlaylistId, missing, removed: !undo); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CatalogNotice = ex.Message; return false; }
+            from.RemoveAt(from.Count - 1);
+            to.Add(edit);
+            return true;
+        }
         from.RemoveAt(from.Count - 1);
         to.Add(edit);
 
@@ -1498,6 +1511,7 @@ public partial class PlaylistViewModel : ViewModelBase, ILocalSearchable, IDispo
         LoadTracks();
         RefreshSidebarRow();
         await _persistence.SavePlaylistsAsync(_sidebar.Playlists.ToList());
+        FollowImportEdit();
         return true;
     }
 

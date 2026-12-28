@@ -30,6 +30,9 @@ internal sealed class PlaylistLibrary : IPlaylistLibrary
             .Select(t => new LocalSong(t.Id, t.Artist, t.Title, t.FilePath, t.Duration, t.IsExplicit, visible.Contains(t.Id), t.AlbumArtist, t.IsFavorite, t.Rating, t.IsDisliked)).ToArray();
     });
 
+    public async Task<IReadOnlyList<Guid>?> CurrentAsync(Guid id) => await Dispatcher.UIThread.InvokeAsync(() =>
+        (IReadOnlyList<Guid>?)_sidebar().Playlists.FirstOrDefault(p => p.Id == id && !p.IsSmartPlaylist)?.TrackIds.ToArray());
+
     public async Task ApplyAsync(Guid id, string name, string url, IReadOnlyList<Guid> tracks, bool create, IReadOnlyList<Guid> expected, IReadOnlyList<Guid>? remappedExpected = null)
     {
         await Dispatcher.UIThread.InvokeAsync(() => _sidebar().ApplyImportedPlaylistAsync(id, name, ImportDescription(url), tracks, create, expected, remappedExpected));

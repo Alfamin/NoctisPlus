@@ -15,12 +15,16 @@ internal static class SpotifyPlaylistTests
         public Dictionary<Guid, string> Names = new();
         public bool Denied;
         public int Saves;
+        public bool Reads; // #325: the host tells how the playlist looks now, and keeps songs added after the import's
+        public Task<IReadOnlyList<Guid>?> CurrentAsync(Guid id) => Task.FromResult<IReadOnlyList<Guid>?>(Reads ? Lists.GetValueOrDefault(id)?.ToArray() : null);
         public Exception? ReadError;
         public Task<IReadOnlyList<LocalSong>> SnapshotAsync() => ReadError is {} error ? Task.FromException<IReadOnlyList<LocalSong>>(error) : Task.FromResult<IReadOnlyList<LocalSong>>(Songs.ToArray());
         public Task ApplyAsync(Guid id, string name, string url, IReadOnlyList<Guid> tracks, bool create, IReadOnlyList<Guid> expected, IReadOnlyList<Guid>? remappedExpected = null)
         {
             if (Denied) throw new UnauthorizedAccessException("Synthetic denied");
             if (!Lists.ContainsKey(id) && !create) throw new InvalidOperationException("PLAYLIST_REMOVED: deleted by user");
+            if (Reads && Lists.TryGetValue(id, out var now) && now.Take(expected.Count).SequenceEqual(expected))
+            { Lists[id] = tracks.Concat(now.Skip(expected.Count).Where(x => !tracks.Contains(x))).ToList(); Saves++; return Task.CompletedTask; }
             if (Lists.TryGetValue(id, out var same) && same.SequenceEqual(tracks)) return Task.CompletedTask;
             if (Lists.TryGetValue(id, out var old) && !old.SequenceEqual(expected) && !old.SequenceEqual(tracks) && (remappedExpected is null || !old.SequenceEqual(remappedExpected))) throw new InvalidOperationException("PLAYLIST_EDITED: user reordered");
             Lists[id] = tracks.ToList(); Names[id] = name; Saves++; return Task.CompletedTask;
@@ -54,7 +58,57 @@ internal static class SpotifyPlaylistTests
     }
     public static async Task RunAsync()
     {
-        Links(); Matching(); await Imports(); await ReimportAfterDelete(); await OnePlaylist(); await Failures(); await HeldQueue(); await UnavailableAndMoved();
+        Links(); Matching(); await Imports(); await ReimportAfterDelete(); await OnePlaylist(); await Failures(); await HeldQueue(); await UnavailableAndMoved(); await Edited();
+    }
+    /// <summary>Owner #325: songs taken out of or added to an imported playlist. It used to stop for good, and every song not in the library left its page.</summary>
+    private static async Task Edited()
+    {
+        Check.Section("an imported playlist can be edited (#325)");
+        var folder = Path.Combine(Path.GetTempPath(), "fmf-edit-" + Guid.NewGuid().ToString("N")); var store = Path.Combine(folder, "imports.json");
+        var library = new Library { Reads = true }; var http = new Http(); http.Lists[1] = [0, 1, 2, 3];
+        var source = new TransferTests.Source("one"); var sources = new MusicSources(source, new TransferTests.Source("two"), _ => { });
+        try
+        {
+            using var downloads = new Downloads(_ => { });
+            var zero = library.Add(folder, "Song 0"); var two = library.Add(folder, "Song 2"); var mine = library.Add(folder, "Mine", "Me");
+            Guid id;
+            using (var imports = new SpotifyPlaylists(store, library, downloads, sources.Track, new PlaylistCatalog(http)))
+            {
+                await imports.ImportAsync(Url(1), default);
+                var job = imports.Jobs[0]; id = job.LibraryId;
+                int[] Listed() => imports.EntriesFor(id)?.Select(e => e.Position).ToArray() ?? [];
+                library.Lists[id].Remove(zero.Id); library.Lists[id].Add(mine.Id);
+                await imports.EditedAsync(id);
+                Check.False(job.FillingStopped, "taking a song out does not stop the import");
+                Check.True(Listed().SequenceEqual([2, 3, 4]), "the songs you don't have stay on the page");
+                var one = library.Add(folder, "Song 1"); await imports.CheckLibraryAsync();
+                Check.True(library.Lists[id].SequenceEqual([one.Id, two.Id, mine.Id]), "a download still fills its place; the removed song stays out, the added one stays");
+                library.Lists[id].Insert(0, zero.Id); await imports.EditedAsync(id);
+                Check.True(Listed().SequenceEqual([1, 2, 3, 4]), "undo puts it back in its place");
+                imports.SetRemoved(id, [4], true);
+                Check.True(Listed().SequenceEqual([1, 2, 3]) && job.Found == job.Total, "a song you don't have can be taken out");
+                Check.Equal(0, await imports.QueueMissingAsync(Path.Combine(folder, "dl")), "and is not downloaded any more");
+                imports.SetRemoved(id, [4], false); Check.Equal(4, Listed().Length, "and put back"); imports.SetRemoved(id, [4], true);
+                var song = new CatalogSong("deezer:77", "Extra", [new("", "Guest")], 200, null);
+                Check.Equal(1, await imports.AddAsync(id, [(song, "", "Album")]), "a song you don't have can be added");
+                Check.Equal(0, await imports.AddAsync(id, [(song, "", "Album")]), "only once");
+                Check.Equal("deezer:77", imports.EntriesFor(id)!.Last().Song?.Id, "it is listed last and keeps its catalog id");
+                Check.Equal(0, source.Calls, "editing never requests audio");
+            }
+            using (var again = new SpotifyPlaylists(store, library, downloads, sources.Track, new PlaylistCatalog(new Http { PreviewOnly = true })))
+            {
+                Check.True(again.EntriesFor(id)!.Select(e => e.Position).SequenceEqual([1, 2, 3, SpotifyPlaylist.FirstAdded]), "the edits survive a restart");
+                var extra = library.Add(folder, "Extra", "Guest", 200); await again.CheckLibraryAsync();
+                Check.True(library.Lists[id].Contains(extra.Id) && library.Lists[id].Contains(mine.Id), "an added song joins the playlist once it is downloaded");
+                var job = again.Jobs[0]; job.FillingStopped = true; job.Status = "PLAYLIST_EDITED: from an older version";
+                library.Lists[id].Remove(two.Id); await again.CheckLibraryAsync();
+                Check.True(!job.FillingStopped && again.EntriesFor(id)!.All(e => e.Position != 3), "an import an older version stopped for this goes on");
+                (library.Lists[id][0], library.Lists[id][1]) = (library.Lists[id][1], library.Lists[id][0]);
+                var order = library.Lists[id].ToArray(); library.Add(folder, "Song 9"); await again.CheckLibraryAsync();
+                Check.True(library.Lists[id].SequenceEqual(order), "a new order is never overwritten");
+            }
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
     }
     private static async Task ReimportAfterDelete()
     {

@@ -1229,6 +1229,14 @@
                             <!-- Owner #36: an imported song the library lacks, in the album page's catalog-row shape. -->
                             <DataTemplate x:DataType="vm:ArtistCatalogSong">
                                 <Border Classes="row-body catalog-missing" Height="56" CornerRadius="8" Background="Transparent">
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Download now" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).DownloadCatalogSongCommand}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="Add to downloads" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).QueueCatalogSongCommand}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="{loc:T Mobile.RemoveFromPlaylist}" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveCatalogRowCommand}" CommandParameter="{Binding}"
+                                                      IsVisible="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).IsEditable}" />
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
                                     <Grid ColumnDefinitions="44,44,*,Auto" Background="Transparent">
                                         <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <Button Classes="catalog-download" ToolTip.Tip="{Binding Song.PlayLabel}" AutomationProperties.Name="{Binding Song.PlayLabel}"
@@ -1288,7 +1296,13 @@
                                 </Border>
                             </DataTemplate>
                             <DataTemplate x:DataType="vm:PlaylistUnavailableRow">
-                                <Grid ColumnDefinitions="44,*" Height="56" Opacity="0.45" IsHitTestVisible="False">
+                                <Grid ColumnDefinitions="44,*" Height="56" Opacity="0.45" Background="Transparent">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{loc:T Mobile.RemoveFromPlaylist}" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveCatalogRowCommand}" CommandParameter="{Binding}"
+                                                      IsVisible="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).IsEditable}" />
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
                                     <TextBlock Text="{Binding Position}" HorizontalAlignment="Center" VerticalAlignment="Center" FontFeatures="+tnum" />
                                     <TextBlock Grid.Column="1" Text="Unavailable track" VerticalAlignment="Center" Margin="6,0" />
                                 </Grid>

@@ -7,6 +7,8 @@ internal interface IPlaylistLibrary
 {
     Task<IReadOnlyList<LocalSong>> SnapshotAsync();
     bool Exists(string path) => File.Exists(path);
+    /// <summary>Owner #325: the playlist's songs as they are now, the user's edits included; null when it is gone or cannot be read.</summary>
+    Task<IReadOnlyList<Guid>?> CurrentAsync(Guid id) => Task.FromResult<IReadOnlyList<Guid>?>(null);
     Task ApplyAsync(Guid id, string name, string url, IReadOnlyList<Guid> tracks, bool create, IReadOnlyList<Guid> expected, IReadOnlyList<Guid>? remappedExpected = null);
 }
 

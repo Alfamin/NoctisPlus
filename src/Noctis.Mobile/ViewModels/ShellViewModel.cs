@@ -1552,12 +1552,27 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>A song's Remove from Playlist (no question asked, as on the desktop and Apple's).</summary>
     public async Task RemoveFromPlaylistAsync(Playlist playlist, IReadOnlyList<Track> tracks)
     {
+        // Owner #325: an imported playlist also lists songs the library lacks; those leave the import's own list.
+        var imports = OnlineSearch?.PlaylistImports;
+        var ids = tracks.Select(t => t.Id).ToHashSet();
+        var missing = imports?.Read(playlist.Id)?.Entries.Where(e => e.Song is { LocalTrackId: null } song
+            ? ids.Contains(Noctis.Services.Search.OnlineStandIn.IdOf(song.Id)) : e.Song is null && ids.Contains(SongListPageViewModel.UnavailableId(playlist.Id, e.Position))).Select(e => e.Position).ToArray();
         await Library.RemoveFromPlaylistAsync(CurrentPlaylist(playlist), tracks);
+        if (imports is null) return;
+        try { if (missing is { Length: > 0 }) imports.SetRemoved(playlist.Id, missing, true); await imports.EditedAsync(playlist.Id); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Player.Notice = OnlineResultsViewModel.Short(ex); }
     }
 
     /// <summary>A playlist's tracks in saved order; ids no longer in the library are skipped.</summary>
     public IEnumerable<Track> ResolvePlaylist(Playlist playlist) =>
         playlist.TrackIds.Select(Library.Service.GetTrackById).OfType<Track>();
+
+    /// <summary>Owner #325: the library songs the user added to an imported playlist; they follow its own.</summary>
+    internal IEnumerable<Track> AddedToImport(Playlist playlist, Noctis.Services.Search.OnlineImportedPlaylist imported)
+    {
+        var own = imported.Entries.Select(e => e.Song?.LocalTrackId).OfType<Guid>().ToHashSet();
+        return ResolvePlaylist(CurrentPlaylist(playlist)).Where(t => !own.Contains(t.Id));
+    }
 
     internal IReadOnlyList<Track> PlaylistPlaybackTracks(Playlist playlist)
     {
@@ -1565,7 +1580,8 @@ public sealed partial class ShellViewModel : ObservableObject
             return ResolvePlaylist(CurrentPlaylist(playlist)).ToArray();
         return imported.Entries.Where(e => e.Song is not null).Select(e =>
             e.Song!.LocalTrackId is { } id && Library.Service.GetTrackById(id) is { IsFileMissing: false } owned
-                ? owned : Noctis.Services.Search.OnlineStandIn.Create(source, e.Song!, false, "playlist:" + playlist.Id)).ToArray();
+                ? owned : Noctis.Services.Search.OnlineStandIn.Create(source, e.Song!, false, "playlist:" + playlist.Id))
+            .Concat(AddedToImport(playlist, imported)).ToArray();
     }
 
     /// <summary>A rail tile: albums and playlists open, an On Repeat song plays that rail from it.</summary>
@@ -1618,7 +1634,8 @@ public sealed partial class ShellViewModel : ObservableObject
         // Plus: a song the library lacks (Music Finder) gets play/download choices, not the library sheet.
         if (track.PendingStream is Noctis.ViewModels.PendingStream pending)
         {
-            ShowOptions(OptionsMenuViewModel.ForItems([
+            var items = new List<OptionsMenuItem>
+            {
                 new(this, "Play", false, () =>
                 {
                     if (!pending.Source.CanDownload && !(pending.Source.CompletedPlaybackPath(pending.Song) is { } path && File.Exists(path))) OpenTelegramSignIn();
@@ -1626,7 +1643,10 @@ public sealed partial class ShellViewModel : ObservableObject
                 }),
                 new(this, "Download now", false, () => _ = SaveOnlineTrackAsync(pending, true)),
                 new(this, "Add to downloads", false, () => _ = SaveOnlineTrackAsync(pending, false)),
-            ]));
+            };
+            if (inPlaylist is { IsSmartPlaylist: false } && OnlineSearch?.PlaylistImports?.CanEdit(inPlaylist.Id) == true)
+                items.Add(new(this, Loc.T("Mobile.RemoveFromPlaylist"), false, () => _ = RemoveFromPlaylistAsync(inPlaylist, [track])));
+            ShowOptions(OptionsMenuViewModel.ForItems(items));
         }
         else Sheet = ContextSheetViewModel.ForTrack(this, track, inPlaylist, selection);
     }

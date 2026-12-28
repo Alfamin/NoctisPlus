@@ -126,8 +126,8 @@ public partial class AddSongsDialogViewModel : ViewModelBase, IDisposable
     /// "Add 100" with nothing saying 13 were missing, and read as a playlist limit.
     /// </summary>
     public int MatchCount => _matches.Count;
-    public bool IsTruncated => _matches.Count > Results.Count;
-    public string TruncationNotice => Localization.Loc.T("AddSongs.Showing", Results.Count, _matches.Count);
+    public bool IsTruncated => _matches.Count > Results.Count - _onlineRows.Count;
+    public string TruncationNotice => Localization.Loc.T("AddSongs.Showing", Results.Count - _onlineRows.Count, _matches.Count);
 
     /// <summary>Tracks the user can actually tick (ones already in the playlist can't).</summary>
     private IEnumerable<Track> SelectableMatches => _matches.Where(t => !_alreadyInPlaylist.Contains(t.Id));
@@ -274,6 +274,42 @@ public partial class AddSongsDialogViewModel : ViewModelBase, IDisposable
         _ = DebouncedRefreshAsync(cts.Token);
     }
 
+    // ── Owner #325: an imported playlist also takes songs the library lacks: the catalog's answers follow the library's ──
+
+    /// <summary>The catalog and the ids of the songs the playlist lists already; null: library songs only.</summary>
+    internal (Noctis.Services.Search.IOnlineMusicSearch Source, Func<IReadOnlySet<string>> Listed)? Online { get; set; }
+    private readonly Dictionary<Guid, Track> _onlineSeen = new();
+    private List<AddSongItem> _onlineRows = new();
+    internal Task OnlineTask { get; private set; } = Task.CompletedTask;
+
+    private async Task FindOnlineAsync(string query, CancellationToken token)
+    {
+        if (Online is not { } online || query.Length < 2) return;
+        try
+        {
+            var found = await Noctis.Services.Search.OnlineStandIn.SearchAsync(online.Source, query, token);
+            if (token.IsCancellationRequested) return;
+            var rows = ShowOnline(found, online.Listed());
+            foreach (var row in rows.Where(r => r.CoverPath is null))
+                if (row.Track.PendingStream is PendingStream p) row.CoverPath = await online.Source.QueueCoverAsync(p.Song, token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is IOException or HttpRequestException) { DebugLog.Write("Playlist", "cover unavailable: " + ex.Message); }
+    }
+
+    internal IReadOnlyList<AddSongItem> ShowOnline(IReadOnlyList<Track> found, IReadOnlySet<string> listed)
+    {
+        var rows = found.Select(t => new AddSongItem(t)
+        {
+            IsInPlaylist = t.PendingStream is PendingStream p && listed.Contains(p.Song.Id), IsSelected = _selected.Contains(t.Id),
+        }).ToList();
+        foreach (var row in rows) _onlineSeen[row.Track.Id] = row.Track;
+        _onlineRows = rows;
+        foreach (var row in rows) Results.Add(row);
+        RaiseListState();
+        return rows;
+    }
+
     private async Task DebouncedRefreshAsync(CancellationToken token)
     {
         try
@@ -285,7 +321,7 @@ public partial class AddSongsDialogViewModel : ViewModelBase, IDisposable
                 Pending = RefreshAlbumResultsAsync();
                 await Pending;
             }
-            else RefreshResults();
+            else { _onlineRows.Clear(); RefreshResults(); OnlineTask = FindOnlineAsync((SearchText ?? string.Empty).Trim(), token); }
         }
         catch (OperationCanceledException) { /* superseded by a newer keystroke */ }
     }
@@ -328,6 +364,7 @@ public partial class AddSongsDialogViewModel : ViewModelBase, IDisposable
                 IsSelected = _selected.Contains(track.Id)
             });
         }
+        foreach (var row in _onlineRows) Results.Add(row);
         RaiseListState();
     }
 
@@ -424,7 +461,7 @@ public partial class AddSongsDialogViewModel : ViewModelBase, IDisposable
         {
             _added = true;
             // Projected in tick order (see _selectionOrder), not library order.
-            var byId = _library.Where(t => _selected.Contains(t.Id))
+            var byId = _library.Concat(_onlineSeen.Values).Where(t => _selected.Contains(t.Id))
                 .GroupBy(t => t.Id)
                 .ToDictionary(g => g.Key, g => g.First());
 
@@ -452,12 +489,19 @@ public partial class AddSongItem : ObservableObject
     public AddSongItem(Track track, bool showAlbum)
     {
         Track = track;
+        _coverPath = track.AlbumArtworkPath;
         Detail = showAlbum && !string.IsNullOrWhiteSpace(track.Album)
             ? $"{track.ArtistDisplay} · {track.Album}"
             : track.ArtistDisplay;
     }
 
     public Track Track { get; }
+
+    [ObservableProperty] private string? _coverPath;
+
+    /// <summary>Owner #325: a catalog song the library lacks.</summary>
+    public bool IsOnline => Track.PendingStream is not null;
+    public bool ShowOnlineTag => IsOnline && !IsInPlaylist;
 
     /// <summary>The row's second line: the artist, and in the album form "Artist · Album".</summary>
     public string Detail { get; }

@@ -565,11 +565,19 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     /// <summary>Appends <paramref name="tracks"/> in order, skipping any already in the playlist
     /// (desktop parity with SidebarViewModel.AddTracksToPlaylist: both apps share playlists.json).</summary>
-    public Task AddToPlaylistAsync(Playlist playlist, IReadOnlyList<Track> tracks)
+    public async Task AddToPlaylistAsync(Playlist playlist, IReadOnlyList<Track> tracks)
     {
+        // Owner #325: an imported playlist also takes songs the library lacks, as it lists its own.
+        var online = tracks.Select(t => t.PendingStream).OfType<Noctis.ViewModels.PendingStream>().ToList();
+        if (online.Count > 0 && _onlineImports?.CanEdit(playlist.Id) == true)
+        {
+            tracks = tracks.Where(t => t.PendingStream is null).ToList();
+            await _onlineImports.AddSongsAsync(playlist.Id, online.Select(p => p.Song).ToList());
+            if (tracks.Count == 0) return;
+        }
         var now = DateTime.UtcNow;
         Append(playlist, tracks, now);
-        return EditPlaylistAsync(playlist, p => Append(p, tracks, now));
+        await EditPlaylistAsync(playlist, p => Append(p, tracks, now));
     }
 
     /// <summary>Desktop parity (SidebarViewModel.RenamePlaylist): the new name and a ModifiedAt
@@ -727,6 +735,13 @@ public sealed partial class LibraryViewModel : ObservableObject
     /// change. Unlike the user's own edits, a failed read or save is thrown so the import does not record a
     /// fill that never reached playlists.json.
     /// </summary>
+    internal async Task<IReadOnlyList<Guid>?> PlaylistTrackIdsAsync(Guid id)
+    {
+        await _playlistEdits.WaitAsync();
+        try { return (await _persistence.LoadPlaylistsAsync()).FirstOrDefault(p => p.Id == id && !p.IsSmartPlaylist)?.TrackIds.ToArray(); }
+        finally { _playlistEdits.Release(); }
+    }
+
     internal async Task ApplyImportedPlaylistAsync(Guid id, string name, string description,
         IReadOnlyList<Guid> tracks, bool create, IReadOnlyList<Guid> expected, IReadOnlyList<Guid>? remappedExpected,
         IReadOnlySet<Guid> available)
@@ -744,12 +759,14 @@ public sealed partial class LibraryViewModel : ObservableObject
                 throw new InvalidOperationException("PLAYLIST_EDITED: Automatic filling stopped because this became a smart playlist.");
             var oldIds = playlist.TrackIds.ToList();
             if (!added && oldIds.SequenceEqual(tracks)) { _playlists = list; return; }
-            if (!added && (playlist.Description != description || !oldIds.SequenceEqual(expected) &&
-                (remappedExpected is null || !oldIds.SequenceEqual(remappedExpected))))
+            // Desktop parity (owner #297/#325): songs added after the imported ones are kept there.
+            static bool Starts(IReadOnlyList<Guid> ids, IReadOnlyList<Guid>? start) => start is not null && ids.Count >= start.Count && ids.Take(start.Count).SequenceEqual(start);
+            var imported = Starts(oldIds, expected) ? expected : Starts(oldIds, remappedExpected) ? remappedExpected : null;
+            if (!added && (playlist.Description != description || imported is null || imported.Count == 0 && oldIds.Any(tracks.Contains)))
                 throw new InvalidOperationException("PLAYLIST_EDITED: You changed this playlist or its order. Automatic filling stopped to preserve your edits.");
             if (tracks.Any(t => !available.Contains(t) && !oldIds.Contains(t)))
                 throw new IOException("LIBRARY_CHANGED: A matched file moved or disappeared. Check the library again; no playlist changes were made.");
-            playlist.TrackIds = tracks.ToList();
+            playlist.TrackIds = tracks.Concat(added ? [] : oldIds.Skip(imported!.Count).Where(extra => !tracks.Contains(extra))).ToList();
             playlist.ModifiedAt = DateTime.UtcNow;
             if (added) list.Add(playlist);
             await _persistence.SavePlaylistsAsync(list);

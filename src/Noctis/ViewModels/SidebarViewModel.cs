@@ -1373,7 +1373,12 @@ public partial class SidebarViewModel : ViewModelBase
     /// </summary>
     public async Task<IReadOnlyList<Playlist>> AddTracksToPlaylistsAsync(IEnumerable<Guid> playlistIds, IEnumerable<Track> tracks)
     {
-        tracks = await InLibraryAsync(tracks); // owner #88: a played-only song joins Songs first
+        var asked = tracks.ToList();
+        // Owner #325: an imported playlist also takes songs the library lacks, as it lists its own.
+        var online = asked.Select(t => t.PendingStream).OfType<PendingStream>().Select(p => p.Song).ToList();
+        if (online.Count > 0 && Noctis.Services.Search.OnlineMusicSearch.Current?.PlaylistImports is { } imports)
+            foreach (var id in playlistIds.Distinct().Where(imports.CanEdit)) await imports.AddSongsAsync(id, online);
+        tracks = await InLibraryAsync(asked); // owner #88: a played-only song joins Songs first
         var songs = tracks as IList<Track> ?? tracks.ToList();
         var touched = new List<Playlist>();
         var now = DateTime.UtcNow;
@@ -1511,6 +1516,8 @@ public partial class SidebarViewModel : ViewModelBase
         if (playlist == null || playlist.IsSmartPlaylist) return;
 
         var dialogVm = new AddSongsDialogViewModel(_library.Tracks.ToList(), playlist.TrackIds, playlist.Name);
+        if (Noctis.Services.Search.OnlineMusicSearch.Current is { } source && source.PlaylistImports?.CanEdit(playlist.Id) == true)
+            dialogVm.Online = (source, () => source.PlaylistImports.Read(playlist.Id)?.Entries.Select(e => e.Song?.Id).OfType<string>().ToHashSet() ?? []);
         var dialog = new AddSongsDialog { DataContext = dialogVm };
 
         IReadOnlyList<Track>? chosen = null;

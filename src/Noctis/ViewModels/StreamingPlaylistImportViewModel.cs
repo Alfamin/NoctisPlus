@@ -106,8 +106,8 @@ public sealed class StreamingImportRow
         CanDownload = job.Created && !job.FillingStopped && job.Found < job.Total;
         // Incomplete manifests can still be changing on a worker thread. Show the progress
         // message until the list is complete rather than enumerating an in-flight list.
-        Missing = job.Manifest is { CompleteIds: true } m && !job.FillingStopped
-            ? m.Entries.Where(e => !job.Matches.ContainsKey(e.Position)).Select(e => new StreamingMissingRow(
+        Missing = job.Manifest is { CompleteIds: true } && !job.FillingStopped
+            ? job.Listed().Where(e => !job.Matches.ContainsKey(e.Position)).Select(e => new StreamingMissingRow(
                 e.Position, e.Request?.Title ?? "Unavailable entry", e.Request?.Artist ?? "",
                 e.Request is null ? e.Issue : job.MissingReasons.GetValueOrDefault(e.Position, "No matching local recording"))).ToArray()
             : [];

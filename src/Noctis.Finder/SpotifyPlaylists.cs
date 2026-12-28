@@ -17,8 +17,15 @@ internal sealed class SpotifyPlaylist
     public string Status { get; set; } = "Waiting to read playlist";
     public bool FillingStopped { get; set; }
     public DateTimeOffset MetadataRetryAt { get; set; }
+    /// <summary>Owner #325: positions the user took out. They are never filled, listed or downloaded again (undo puts them back).</summary>
+    public HashSet<int> Removed { get; set; } = [];
+    /// <summary>Owner #325: songs not in the library that the user added, after the playlist's own.</summary>
+    public List<CatalogEntry> Added { get; set; } = [];
+    internal const int FirstAdded = 100_000;
+    /// <summary>What the playlist lists now: its own songs and the added ones, without those taken out.</summary>
+    internal IEnumerable<CatalogEntry> Listed() => (Manifest?.Entries ?? []).Concat(Added).Where(e => !Removed.Contains(e.Position));
     public int Found => Matches.Count;
-    public int Total => Manifest?.Total ?? 0;
+    public int Total => Manifest is { CompleteIds: true } ? Listed().Count() : Manifest?.Total ?? 0;
 }
 
 internal sealed record ImportedPlaylistEntry(int Position, CatalogSong? Song, Guid? LocalId, string Issue, string Artwork = "", string Album = "");
@@ -47,9 +54,9 @@ internal sealed class SpotifyPlaylists : IDisposable
     internal IReadOnlyList<(int Position, CatalogSong Song)> MissingFor(Guid playlistId)
     {
         var job = Jobs.FirstOrDefault(j => j.LibraryId == playlistId);
-        if (job?.Manifest is not { CompleteIds: true } manifest || job.FillingStopped) return [];
+        if (job?.Manifest is not { CompleteIds: true } || job.FillingStopped) return [];
         var matches = job.Matches;
-        return manifest.Entries.Where(e => e.Request is not null && !matches.ContainsKey(e.Position))
+        return job.Listed().Where(e => e.Request is not null && !matches.ContainsKey(e.Position))
             .OrderBy(e => e.Position).Select(e => (e.Position, Song(e))).ToArray();
     }
 
@@ -58,10 +65,10 @@ internal sealed class SpotifyPlaylists : IDisposable
     internal IReadOnlyList<ImportedPlaylistEntry>? EntriesFor(Guid playlistId)
     {
         var job = Jobs.FirstOrDefault(j => j.LibraryId == playlistId);
-        if (job?.Manifest is not { CompleteIds: true } manifest || job.FillingStopped) return null;
+        if (job?.Manifest is not { CompleteIds: true } || job.FillingStopped) return null;
         var matches = job.Matches;
         _ = FillCoversAsync(job);
-        return manifest.Entries.OrderBy(e => e.Position).Select(e => new ImportedPlaylistEntry(
+        return job.Listed().OrderBy(e => e.Position).Select(e => new ImportedPlaylistEntry(
             e.Position, e.Request is null ? null : Song(e),
             matches.TryGetValue(e.Position, out var id) ? id : null, e.Issue,
             ArtistCatalog.ArtworkUrl(e.Artwork) ? e.Artwork : "", e.Album ?? "")).ToArray();
@@ -128,7 +135,7 @@ internal sealed class SpotifyPlaylists : IDisposable
         if (!songId.StartsWith("spotify:", StringComparison.Ordinal)) return null;
         var uri = "spotify:track:" + songId["spotify:".Length..];
         foreach (var job in Jobs)
-            if (job.Manifest?.Entries.FirstOrDefault(e => e.Uri == uri && ArtistCatalog.ArtworkUrl(e.Artwork)) is { } entry) return entry.Artwork;
+            if (job.Listed().FirstOrDefault(e => e.Uri == uri && ArtistCatalog.ArtworkUrl(e.Artwork)) is { } entry) return entry.Artwork;
         return null;
     }
 
@@ -167,7 +174,7 @@ internal sealed class SpotifyPlaylists : IDisposable
                 _jobs = JsonSerializer.Deserialize<List<SpotifyPlaylist>>(File.ReadAllText(file)) ?? throw new JsonException();
                 if (_jobs.Count > 100 || _jobs.Select(j => j.Url).Distinct().Count() != _jobs.Count ||
                     _jobs.Select(j => j.LibraryId).Distinct().Count() != _jobs.Count || _jobs.Any(j => j.LibraryId == Guid.Empty || !PlaylistLink(j.Url, out _) ||
-                        j.Applied is null || j.Matches is null || j.References is null || j.MissingReasons is null || j.MetadataRetryAt > DateTimeOffset.UtcNow.AddDays(8) ||
+                        j.Applied is null || j.Matches is null || j.References is null || j.MissingReasons is null || !ValidEdits(j) || j.MetadataRetryAt > DateTimeOffset.UtcNow.AddDays(8) ||
                         j.Applied.Count > 10000 || j.Matches.Count > 10000 || j.References.Count > 10000 || (j.Manifest is {} m &&
                         (m.Url != j.Url || m.Entries is null || m.Total < 0 || m.Total > 10000 || m.Entries.Count > 10000 ||
                         (m.CompleteIds && !Valid(m)))))) throw new JsonException();
@@ -200,6 +207,9 @@ internal sealed class SpotifyPlaylists : IDisposable
         m.Entries.Select(e => e.Position).SequenceEqual(Enumerable.Range(1, m.Total)) &&
         m.Entries.All(e => !string.IsNullOrEmpty(e.Uri) && e.Uri.Length <= 1000 && (e.Request is not {} r ||
             !string.IsNullOrWhiteSpace(r.Title) && !string.IsNullOrWhiteSpace(r.Artist) && r.Title.Length <= 1000 && r.Artist.Length <= 1000));
+    private static bool ValidEdits(SpotifyPlaylist j) => j.Removed is not null && j.Added is { Count: <= 10000 } && j.Removed.Count <= 20000 &&
+        j.Added.All(e => e is { Uri.Length: > 0 and <= 1000, Position: >= SpotifyPlaylist.FirstAdded, Request: { } r } && !string.IsNullOrWhiteSpace(r.Title) && !string.IsNullOrWhiteSpace(r.Artist)) &&
+        j.Added.Select(e => e.Position).Distinct().Count() == j.Added.Count;
     private void Save() { lock (_gate) AtomicJson.Write(_file, _jobs); }
     private void Publish(string? status = null) { if (status is not null) Status = status; try { Changed?.Invoke(); } catch { } }
 
@@ -354,7 +364,7 @@ internal sealed class SpotifyPlaylists : IDisposable
     {
         var songs = snapshot ?? await _library.SnapshotAsync().ConfigureAwait(false);
         var matcher = new PlaylistMatcher(songs, _library.Exists);
-        foreach (var job in Jobs.Where(j => j.Manifest is { CompleteIds: true } && !j.FillingStopped))
+        foreach (var job in Jobs.Where(j => j.Manifest is { CompleteIds: true } && (!j.FillingStopped || EditStopped(j))))
         {
             ct.ThrowIfCancellationRequested();
             try { await Reconcile(job, matcher).ConfigureAwait(false); }
@@ -368,37 +378,111 @@ internal sealed class SpotifyPlaylists : IDisposable
         foreach (var s in songs) { hash.Add(s.Id); hash.Add(s.Path); hash.Add(s.Title); hash.Add(s.Artist); hash.Add(s.Duration); hash.Add(s.Explicit); hash.Add(s.Visible); hash.Add(s.AlbumArtist); }
         return hash.ToHashCode();
     }
-    private async Task Reconcile(SpotifyPlaylist job, PlaylistMatcher matcher)
+    // Before #325 any removal stopped an import for good, and its songs not in the library left the page. Those are read again.
+    private static bool EditStopped(SpotifyPlaylist j) => j.FillingStopped && j.Created && j.Status.StartsWith("PLAYLIST_EDITED:", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Owner #325: what the user did to the playlist since the import last wrote it. Songs gone were taken out, songs after the
+    /// imported ones were added. Null when it is neither (the order changed): that is left alone, as before.
+    /// </summary>
+    internal static (HashSet<int> Kept, List<Guid> Imported)? Edits(IReadOnlyList<Guid> current, IReadOnlyDictionary<int, Guid> written,
+        IReadOnlyDictionary<int, Guid> found, IReadOnlySet<int> removed)
+    {
+        var positions = written.Keys.Order().ToArray();
+        bool Is(int position, Guid id) => written[position] == id || found.TryGetValue(position, out var now) && now == id;
+        var kept = new HashSet<int>(); var imported = new List<Guid>(); var extras = new List<Guid>(); var next = 0;
+        foreach (var id in current)
+        {
+            var at = next;
+            while (at < positions.Length && !Is(positions[at], id)) at++;
+            if (at == positions.Length) { extras.Add(id); continue; }
+            if (extras.Count > 0) return null;
+            kept.Add(positions[at]); imported.Add(id); next = at + 1;
+        }
+        foreach (var id in extras)
+            if (positions.Any(p => !kept.Contains(p) && !removed.Contains(p) && Is(p, id))) return null; // moved, not added
+        return (kept, imported);
+    }
+
+    /// <param name="matcher">Null: only the user's edits are taken in, without looking for files again.</param>
+    private async Task Reconcile(SpotifyPlaylist job, PlaylistMatcher? matcher)
     {
         var manifest = job.Manifest!;
+        IReadOnlyList<Guid>? seen = null;
+        for (var attempt = 1; ; attempt++)
+        {
+            var current = job.Created ? await _library.CurrentAsync(job.LibraryId).ConfigureAwait(false) : null;
+            // Edited between the reading and the writing: read again. The same list refused twice is a real conflict.
+            if (attempt > 1 && (current is null || seen is null || current.SequenceEqual(seen) || attempt > 4)) { Stop(job); return; }
+            seen = current;
+            if (await ReconcileOnce(job, manifest, matcher, current).ConfigureAwait(false)) return;
+        }
+    }
+    private string _stopReason = "";
+    private void Stop(SpotifyPlaylist job)
+    {
+        if (job.FillingStopped && job.Status == _stopReason) return;
+        job.FillingStopped = true; job.Status = _stopReason; Save(); Publish();
+    }
+
+    private async Task<bool> ReconcileOnce(SpotifyPlaylist job, PlaylistManifest manifest, PlaylistMatcher? matcher, IReadOnlyList<Guid>? current)
+    {
         var oldCreated = job.Created; var oldApplied = job.Applied; var oldMatches = job.Matches;
         var oldReferences = job.References; var oldReasons = job.MissingReasons; var oldHidden = job.Hidden;
         var matches = new Dictionary<int, Guid>();
         var reasons = new Dictionary<int, string>();
         var hidden = 0;
-        foreach (var entry in manifest.Entries)
-            if (entry.Request is {} request)
-            {
-                if (matcher.Find(request) is {} found) { matches[entry.Position] = found.Id; if (!found.Visible) hidden++; }
-                else reasons[entry.Position] = matcher.MissingReason(request);
-            }
+        var previous = job.References.Count > 0 ? job.References : job.Matches;
+        var all = new Dictionary<int, Guid>(matcher is null ? previous : new());
+        var hiddenAt = new HashSet<int>();
+        if (matcher is not null)
+            foreach (var entry in manifest.Entries.Concat(job.Added))
+                if (entry.Request is {} request)
+                {
+                    if (matcher.Find(request) is {} found) { all[entry.Position] = found.Id; if (!found.Visible) hiddenAt.Add(entry.Position); }
+                    else reasons[entry.Position] = matcher.MissingReason(request);
+                }
+        var oldRemoved = job.Removed; var wasStopped = job.FillingStopped;
+        var edits = current is null ? null : Edits(current, previous, all, oldRemoved);
+        if (wasStopped && edits is null) return true; // reordered by the user: stays as it is
+        // A song put back (undo) is listed again; one with no file has nothing in the playlist to go by and stays out.
+        var removed = edits is { } made
+            ? oldRemoved.Where(p => !previous.ContainsKey(p)).Concat(previous.Keys.Where(p => !made.Kept.Contains(p))).ToHashSet() : oldRemoved;
+        var source = matcher is null ? previous.Where(m => job.Matches.ContainsKey(m.Key) || oldRemoved.Contains(m.Key)) : all;
+        foreach (var match in source) if (!removed.Contains(match.Key)) matches[match.Key] = match.Value;
+        foreach (var gone in removed) reasons.Remove(gone);
+        if (matcher is null) { foreach (var reason in job.MissingReasons) if (!removed.Contains(reason.Key)) reasons[reason.Key] = reason.Value; hidden = job.Hidden; }
+        else hidden = hiddenAt.Count(p => !removed.Contains(p));
         // Keep references when a drive is temporarily disconnected. Only explicit user
         // edits remove songs; a new matching file can replace a stale ID in its original position.
-        var previous = job.References.Count > 0 ? job.References : job.Matches;
         var references = new Dictionary<int, Guid>(previous);
         foreach (var match in matches) references[match.Key] = match.Value;
-        var ordered = references.OrderBy(m => m.Key).Select(m => m.Value).ToList(); // duplicates retain their playlist positions
-        var remapped = previous.OrderBy(m => m.Key).Select(m => matches.GetValueOrDefault(m.Key, m.Value)).ToList();
-        var unchanged = job.Created && ordered.SequenceEqual(job.Applied) && job.Hidden == hidden && matches.Count == job.Matches.Count && matches.All(m => job.Matches.GetValueOrDefault(m.Key) == m.Value);
+        var ordered = references.Where(m => !removed.Contains(m.Key)).OrderBy(m => m.Key).Select(m => m.Value).ToList(); // duplicates retain their playlist positions
+        var remapped = previous.Where(m => !removed.Contains(m.Key)).OrderBy(m => m.Key).Select(m => matches.GetValueOrDefault(m.Key, m.Value)).ToList();
+        var unchanged = job.Created && !wasStopped && removed.SetEquals(oldRemoved) && ordered.SequenceEqual(job.Applied) && job.Hidden == hidden && matches.Count == job.Matches.Count && matches.All(m => job.Matches.GetValueOrDefault(m.Key) == m.Value);
         // The native adapter also verifies that the playlist still exists and was not
         // manually edited; equal IDs return without a native disk write.
+        var expected = edits?.Imported ?? job.Applied;
+        // Only taken in, nothing to write: the playlist already is what it should be.
+        if (edits is null || !ordered.SequenceEqual(expected))
         {
-            try { await _library.ApplyAsync(job.LibraryId, DisplayName(manifest.Name), job.Url, ordered, !job.Created, job.Applied, remapped).ConfigureAwait(false); }
+            try { await _library.ApplyAsync(job.LibraryId, DisplayName(manifest.Name), job.Url, ordered, !job.Created, expected, remapped).ConfigureAwait(false); }
             catch (InvalidOperationException ex) when (ex.Message.StartsWith("PLAYLIST_EDITED:") || ex.Message.StartsWith("PLAYLIST_REMOVED:"))
-            { job.FillingStopped = true; job.Status = ex.Message; Save(); Publish(); return; }
-            job.Created = true; job.Applied = ordered;
+            {
+                _stopReason = ex.Message;
+                if (current is not null && ex.Message.StartsWith("PLAYLIST_EDITED:")) return false;
+                Stop(job); return true;
+            }
         }
-        if (unchanged) return;
+        job.Created = true; job.Applied = ordered;
+        if (unchanged) return true;
+        job.FillingStopped = false;
+        lock (_gate)
+        {
+            // Taken out by a click while this ran: kept.
+            foreach (var late in job.Removed) if (!oldRemoved.Contains(late)) removed.Add(late);
+            job.Removed = removed;
+        }
         job.Matches = matches; job.References = references; job.Hidden = hidden; job.MissingReasons = reasons;
         job.Status = $"{job.Found} of {job.Total} songs matched locally · {job.Total - job.Found} missing" +
             (hidden > 0 ? $" · {hidden} in hidden Noctis folders: unhide them to see those entries; no duplicate download needed" : "");
@@ -408,9 +492,71 @@ internal sealed class SpotifyPlaylists : IDisposable
             // Native save may already have succeeded. Retry reconciles that same stable
             // playlist ID; do not falsely mark an unsaved plugin checkpoint complete.
             job.Created = oldCreated; job.Applied = oldApplied; job.Matches = oldMatches;
-            job.References = oldReferences; job.MissingReasons = oldReasons; job.Hidden = oldHidden; throw;
+            job.References = oldReferences; job.MissingReasons = oldReasons; job.Hidden = oldHidden; job.Removed = oldRemoved; job.FillingStopped = wasStopped; throw;
         }
         Publish();
+        return true;
+    }
+
+    private SpotifyPlaylist? Managed(Guid playlistId) => Jobs.FirstOrDefault(j => j.LibraryId == playlistId && j.Created && j.Manifest is { CompleteIds: true });
+    /// <summary>Owner #325: this playlist is an import whose list the user may edit, songs not in the library included.</summary>
+    internal bool CanEdit(Guid playlistId) => Managed(playlistId) is { FillingStopped: false };
+
+    /// <summary>Owner #325: songs were taken out of (or put back in) the playlist: the import follows at once.</summary>
+    internal async Task EditedAsync(Guid playlistId)
+    {
+        if (Managed(playlistId) is not { } job) return;
+        await _operation.WaitAsync(_stop.Token).ConfigureAwait(false);
+        try { await Reconcile(job, null).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _snapshotStamp = null; Noctis.Services.DebugLog.Write("Playlist", "edit not taken in yet: " + ex.Message); }
+        finally { _operation.Release(); }
+    }
+
+    /// <summary>Owner #325: takes listed songs without a file out of the playlist, or puts them back (undo).</summary>
+    internal void SetRemoved(Guid playlistId, IEnumerable<int> positions, bool removed)
+    {
+        if (Managed(playlistId) is not { } job) return;
+        lock (_gate)
+        {
+            var before = job.Removed; var after = before.ToHashSet();
+            if (removed) after.UnionWith(positions.Where(p => !job.Matches.ContainsKey(p))); else after.ExceptWith(positions);
+            if (after.SetEquals(before)) return;
+            job.Removed = after;
+            try { Save(); } catch { job.Removed = before; throw; }
+        }
+        Publish();
+    }
+
+    /// <summary>Owner #325: adds catalog songs after the playlist's own. No audio is requested; one the library has is linked. Returns how many were new.</summary>
+    internal async Task<int> AddAsync(Guid playlistId, IReadOnlyList<(CatalogSong Song, string Artwork, string Album)> songs)
+    {
+        if (Managed(playlistId) is not { FillingStopped: false } job) throw new InvalidOperationException("Songs you don't have can't be added to this playlist.");
+        await _operation.WaitAsync(_stop.Token).ConfigureAwait(false);
+        var count = 0;
+        try
+        {
+            lock (_gate)
+            {
+                var before = job.Added; var added = before.ToList();
+                var listed = job.Listed().Select(e => e.Uri).ToHashSet(StringComparer.Ordinal);
+                var position = added.Count == 0 ? SpotifyPlaylist.FirstAdded : added.Max(e => e.Position) + 1;
+                foreach (var (song, artwork, album) in songs)
+                {
+                    var request = song.Request;
+                    if (request.OriginUri is not { Length: > 0 and <= 1000 } uri || string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Artist) || !listed.Add(uri)) continue;
+                    added.Add(new() { Position = position++, Uri = uri, Request = request, Artwork = artwork, Album = album }); count++;
+                }
+                if (count == 0) return 0;
+                if (added.Count > 10000) throw new InvalidOperationException("This playlist is full.");
+                job.Added = added;
+                try { Save(); } catch { job.Added = before; throw; }
+            }
+            Publish();
+            try { await Reconcile(job, await Task.Run(async () => new PlaylistMatcher(await _library.SnapshotAsync().ConfigureAwait(false), _library.Exists)).ConfigureAwait(false)).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _snapshotStamp = null; } // scanning: the next check links them
+            return count;
+        }
+        finally { _operation.Release(); }
     }
     internal static string DisplayName(string name)
     {
@@ -437,7 +583,7 @@ internal sealed class SpotifyPlaylists : IDisposable
             var played = _downloads.History.Where(d => d.Track.Request is not null && d.KeepIn is null && _downloads.IsCached(d) &&
                 d.State is DownloadState.Saved or DownloadState.AlreadyThere && Downloader.FindExisting(d.Folder, d.Track.FileName) is not null).ToList();
             foreach (var job in Jobs.Where(j => j.Created && !j.FillingStopped && (only is null || ReferenceEquals(j, only))))
-                foreach (var entry in job.Manifest!.Entries.Where(e => !job.Matches.ContainsKey(e.Position)))
+                foreach (var entry in job.Listed().Where(e => !job.Matches.ContainsKey(e.Position)))
                 {
                     scope.Token.ThrowIfCancellationRequested();
                     if (entry.Request is not {} request) continue;
@@ -486,7 +632,7 @@ internal sealed class SpotifyPlaylists : IDisposable
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), _stop.Token).ConfigureAwait(false);
-                if (!Jobs.Any(j => j.Created && !j.FillingStopped && j.Found < j.Total) || !_operation.Wait(0)) continue;
+                if (!Jobs.Any(j => j.Created && !j.FillingStopped && j.Found < j.Total || EditStopped(j)) || !_operation.Wait(0)) continue;
                 try
                 {
                     var snapshot = await _library.SnapshotAsync().ConfigureAwait(false);

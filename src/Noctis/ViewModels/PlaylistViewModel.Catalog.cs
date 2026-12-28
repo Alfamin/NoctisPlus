@@ -217,6 +217,30 @@ public partial class PlaylistViewModel
         RefreshCatalogDownloads();
     }
 
+    // ── Owner #325: an imported playlist can be edited ──
+
+    // Songs with a file were taken out or put back: the import follows, so it neither fills them in again nor stops.
+    private void FollowImportEdit()
+    {
+        if (_streamingImports is { } imports && _importedEntries is not null) ImportEdit = imports.EditedAsync(PlaylistId);
+    }
+    internal Task ImportEdit { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Remove on a song the library lacks. Undoable (Ctrl+Z), like any other row.</summary>
+    [RelayCommand]
+    private void RemoveCatalogRow(object? row)
+    {
+        var position = row switch { ArtistCatalogSong song => song.Rank, PlaylistUnavailableRow gone => gone.Position, _ => -1 };
+        if (position < 0 || IsPreview || _streamingImports is not { } imports) return;
+        try { imports.SetRemoved(PlaylistId, [position], removed: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CatalogNotice = ex.Message; return; }
+        var ids = _playlist.TrackIds.ToList();
+        _undo.Add(new PlaylistEdit(_playlist, ids, ids, new(), [position]));
+        if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
+        _redo.Clear();
+        _player.ShowToast(Localization.Loc.T("Playlist.RemovedToast"), RemovedDetail(1));
+    }
+
     private void DisposeCatalogRows()
     {
         _catalogArtStop.Cancel();

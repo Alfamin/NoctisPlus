@@ -19,6 +19,9 @@ public sealed partial class SongListPageViewModel
 
     private void OnImportedPlaylistChanged() => Shell.Marshal(() => { if (!_importStop.IsCancellationRequested) Refresh(); });
 
+    internal static Guid UnavailableId(Guid playlist, int position)
+        => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"unavailable:{playlist}:{position}")));
+
     private List<Track>? ImportedRows()
     {
         _imported = _playlist is null ? null : _playlistImports?.Read(_playlist.Id);
@@ -33,11 +36,12 @@ public sealed partial class SongListPageViewModel
             var track = entry.Song is { } song ? OnlineStandIn.Create(source, song, false, "playlist:" + _playlist!.Id)
                 : new Track
                 {
-                    Id = new Guid(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"unavailable:{_playlist!.Id}:{entry.Position}"))),
+                    Id = UnavailableId(_playlist!.Id, entry.Position),
                     Title = "Unavailable song", Artist = "Unavailable in this catalog", IsFileMissing = true,
                 };
             rows.Add(track); _importRows[entry.Position] = (entry, track);
         }
+        rows.AddRange(Shell.AddedToImport(_playlist!, _imported)); // owner #325
         var positions = _imported.Entries.Select(e => e.Position).ToHashSet();
         foreach (var old in _importRows.Keys.Where(p => !positions.Contains(p)).ToArray()) _importRows.Remove(old);
         return rows;
@@ -68,6 +72,7 @@ public sealed partial class SongListPageViewModel
         {
             new(Shell, "Play", false, PlayAll), new(Shell, "Shuffle", false, ShuffleAll),
         };
+        if (AddSongsPageViewModel.CanAddTo(_playlist)) items.Add(new(Shell, Noctis.Localization.Loc.T("Mobile.AddSongs"), false, () => Shell.OpenAddSongs(_playlist!)));
         if (HasMissingImported) items.Add(new(Shell, "Download missing", false, () => _ = DownloadMissingAsync()));
         items.Add(new(Shell, "Check library", false, () => _ = ImportAction(() => _playlistImports!.CheckLibraryAsync(_importStop.Token))));
         items.Add(new(Shell, "Stop managing import", false, () => Shell.ShowPrompt(new PromptViewModel(Shell,
