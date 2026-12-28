@@ -1259,8 +1259,7 @@
                                         </Border>
                                         <StackPanel Grid.Column="2" Spacing="2" Margin="8,0,0,0" VerticalAlignment="Center" Opacity="0.6">
                                             <TextBlock FontSize="14" TextTrimming="CharacterEllipsis" MaxLines="1">
-                                                <Run Text="{Binding Song.Title}" />
-                                                <InlineUIContainer BaselineAlignment="Center">
+                                                <Run Text="{Binding Song.Title}" /><InlineUIContainer BaselineAlignment="Center">
                                                     <Border Classes="explicit-badge compact" Margin="6,0,0,0" IsVisible="{Binding Song.IsExplicit}">
                                                         <TextBlock Text="E" Classes="explicit-badge-text compact" FontSize="8" Opacity="0.9" />
                                                     </Border>

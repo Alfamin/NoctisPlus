@@ -79,7 +79,8 @@ public class PlaylistOpenStyleTests
             // 61 controls and 661 attached styles today (64 and 835 before 12-14); a little room
             // for a new row feature, none for the old cost coming back.
             Assert.True(rowVisuals.Count <= 64, $"a row holds {rowVisuals.Count} controls");
-            Assert.True(frames <= 720, $"a row's controls carry {frames} styles");
+            Assert.True(frames <= 760, // Noctis Plus: 731 with the missing-song states
+                 $"a row's controls carry {frames} styles");
 
             // The hero's and the rail's styles do not reach the rows...
             var heroInRow = rowVisuals.SelectMany(AttachedStyles).Where(s => Names(s, HeroRailClasses))

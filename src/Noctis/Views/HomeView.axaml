@@ -333,7 +333,7 @@
              songs were played (streams, say) it sits under them instead of on top of them. -->
         <DataTemplate x:Key="WelcomeCard" x:DataType="vm:HomeViewModel">
             <StackPanel Spacing="8">
-                <Image Source="avares://Noctis.UI/Assets/Icons/Noctis%20Logo%20256.png" Width="64" Height="64"
+                <Image Source="avares://Noctis.UI/Assets/Icons/Noctis%20Logo%20384.png" Width="64" Height="64"
                        Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" HorizontalAlignment="Center" />
                 <TextBlock Text="{Binding WelcomeTitle}" FontSize="22" FontWeight="Bold" Margin="0,10,0,0"
                            HorizontalAlignment="Center" TextAlignment="Center" />

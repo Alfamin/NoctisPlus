@@ -1534,6 +1534,7 @@
                                                     HorizontalAlignment="Left"
                                                     VerticalAlignment="Center"
                                                     Margin="10,8,0,8"
+                                                    Classes="interlude-dots"
                                                     Opacity="{Binding LineOpacity}"
                                                     IsVisible="{Binding IsIntroPlaceholder}"
                                                     Classes.active="{Binding IsActive}"

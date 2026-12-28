@@ -149,8 +149,7 @@
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"
                                    MaxLines="1">
-                            <Run Text="{Binding Title}" />
-                            <InlineUIContainer BaselineAlignment="Center">
+                            <Run Text="{Binding Title}" /><InlineUIContainer BaselineAlignment="Center">
                                 <Border Classes="explicit-badge compact" Margin="6,0,0,0" IsVisible="{Binding IsExplicit}">
                                     <TextBlock Text="E" Classes="explicit-badge-text compact" FontSize="8" Opacity="0.9" />
                                 </Border>
@@ -225,8 +224,7 @@
                     </Panel>
                     <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" Margin="4,0,16,0">
                         <TextBlock Classes="song-title" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxLines="1">
-                            <Run Text="{Binding Title}" />
-                            <InlineUIContainer BaselineAlignment="Center">
+                            <Run Text="{Binding Title}" /><InlineUIContainer BaselineAlignment="Center">
                                 <Border Classes="explicit-badge compact" Margin="6,0,0,0" IsVisible="{Binding IsExplicit}">
                                     <TextBlock Text="E" Classes="explicit-badge-text compact" FontSize="8" Opacity="0.9" />
                                 </Border>
@@ -326,8 +324,7 @@
                     </Panel>
                     <TextBlock FontSize="13" FontWeight="SemiBold" Margin="0,5,0,0"
                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2">
-                        <Run Text="{Binding Title}" />
-                        <InlineUIContainer BaselineAlignment="Center">
+                        <Run Text="{Binding Title}" /><InlineUIContainer BaselineAlignment="Center">
                             <Border Classes="explicit-badge compact" Margin="4,0,0,0" IsVisible="{Binding IsExplicit}">
                                 <TextBlock Text="E" Classes="explicit-badge-text compact" FontSize="8" Opacity="0.9" />
                             </Border>

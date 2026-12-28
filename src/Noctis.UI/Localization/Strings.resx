@@ -3867,7 +3867,7 @@ The lines and their timings are dropped and an empty lyrics box opens for your o
   <data name="YouTubeSettings.Tool" xml:space="preserve"><value>yt-dlp</value><comment>Row label</comment></data>
   <data name="YouTubeSettings.InstallUpdate" xml:space="preserve"><value>Install / update</value><comment>Row button</comment></data>
   <data name="YouTubeSettings.ToolPathHint" xml:space="preserve"><value>Custom path to yt-dlp (optional)</value><comment>Path watermark</comment></data>
-  <data name="Settings.Desc.Features" xml:space="preserve"><value>What Noctis Plus adds, built in. Switch each one on or off and set it up here.</value><comment>Settings page description</comment></data>
+  <data name="Settings.Desc.Features" xml:space="preserve"><value>Switch on and set up what Noctis Plus adds.</value><comment>Settings page description</comment></data>
   <data name="Settings.Tab.Features" xml:space="preserve"><value>Features</value><comment>Settings rail</comment></data>
   <data name="Lyrics.WordTiming" xml:space="preserve"><value>Word timing</value></data>
   <data name="Queue.ForYou" xml:space="preserve"><value>For you</value></data>

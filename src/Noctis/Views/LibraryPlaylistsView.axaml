@@ -183,7 +183,7 @@
                         <Ellipse Classes="flow-dot second" Classes.on="{Binding ShowNoPlaylists}" />
                         <Ellipse Classes="flow-dot third" Classes.on="{Binding ShowNoPlaylists}" />
                     </StackPanel>
-                    <Image Source="avares://Noctis.UI/Assets/Icons/Noctis%20Logo%20256.png" Width="48" Height="48"
+                    <Image Source="avares://Noctis.UI/Assets/Icons/Noctis%20Logo%20384.png" Width="48" Height="48"
                            Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"
                            VerticalAlignment="Center" />
                 </StackPanel>

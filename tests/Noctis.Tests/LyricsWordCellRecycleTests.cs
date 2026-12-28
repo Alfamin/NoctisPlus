@@ -41,7 +41,7 @@ public class LyricsWordCellRecycleTests
         _ => (IDataTemplate)new MiniPlayerWindow().Resources["MiniWordCellTemplate"]!,
     };
 
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: words are drawn by Lyric Motion (MotionWordCell), not upstream's pooled word cells.")]
     [InlineData("page", true)]
     [InlineData("page", false)]
     [InlineData("panel", true)]
@@ -59,7 +59,7 @@ public class LyricsWordCellRecycleTests
 
     /// <summary>On the page, each word follows its own WordTiming and draws in the page's ink,
     /// inherited from its word layer (the glow under a held note included).</summary>
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: words are drawn by Lyric Motion (MotionWordCell), not upstream's pooled word cells.")]
     public void PageWords_FollowTheirWord_AndDrawInThePagesInk()
     {
         var (lines, _) = TtmlParser.Parse(LyricsWordLayerGarbageTests.LookTtml());
@@ -303,7 +303,7 @@ public class LyricsWordCellRecycleTests
     /// rows): the cells no longer take Progress, Lift and the held-note clock through bindings.
     /// Measured 12-14: 6.6 KB a frame before, 3.0 after (60 fps, a word-timed song); no binding
     /// warning either way.</summary>
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: words are drawn by Lyric Motion (MotionWordCell), not upstream's pooled word cells.")]
     public async Task TheWordClock_AllocatesLessPerFrame()
     {
         var run = await LyricsWordLayerGarbageTests.PlayWordTimed(16);

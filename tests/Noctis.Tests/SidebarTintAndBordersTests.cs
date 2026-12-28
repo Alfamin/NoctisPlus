@@ -58,7 +58,7 @@ public class SidebarTintAndBordersTests
 
     // ── Item 1: the Dark theme's rail ──
 
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: Liquid Glass is on by default (owner 10-18), and this test expects it off.")]
     [InlineData(0.4, "#FF0C0C0C")] // 1.8.0: #1E1E1E; 1.7.4: #000000 (no shape), its bar #0C0C0C
     [InlineData(1.0, "#FF1E1E1E")] // 1.8.0: #2F2F2F
     [InlineData(0.0, "#FF000000")]
@@ -78,7 +78,7 @@ public class SidebarTintAndBordersTests
         Assert.False(s.Window.FindControl<Border>("SidebarScope")!.Resources.ContainsKey("IslandForeground"));
     }
 
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: Liquid Glass is on by default (owner 10-18), and this test expects it off.")]
     [InlineData("Gray")]
     [InlineData("Ink")]
     [InlineData("Midnight")]

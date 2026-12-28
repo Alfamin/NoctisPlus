@@ -94,6 +94,9 @@ public partial class MiniPlayerWindow : Window
     /// menu's top row since 12-10).</summary>
     private const double TransportToggleGap = 4;
 
+    /// <summary>The Bar beside its buttons: cover (48), gaps (17), "…" (34) and the least room for the title (60).</summary>
+    private const double BarOtherWidth = 159;
+
     /// <summary>
     /// Shuffle / Repeat need ~194 px beside prev / play / next. Every canonical size has it,
     /// but the window resizes down to 160 wide (and the lyrics split's art column to 190).
@@ -259,7 +262,10 @@ public partial class MiniPlayerWindow : Window
         FormGrid.SizeChanged += (_, _) => SyncDesignGround();
         PillFormRoot.SizeChanged += (_, _) => SyncDesignGround();
         foreach (var row in TransportRows)
-            row.SizeChanged += (_, e) => SyncTransportToggles((Grid)e.Source!, e.NewSize.Width);
+            if (row != BarTransport)
+                row.SizeChanged += (_, e) => SyncTransportToggles((Grid)e.Source!, e.NewSize.Width);
+        // The Bar's buttons sit in an Auto column, always exactly as wide as themselves: measured on the form instead.
+        BarFormRoot.SizeChanged += (_, e) => SyncTransportToggles(BarTransport, e.NewSize.Width - BarOtherWidth);
         SleeveFormRoot.SizeChanged += (_, _) => SyncDesignGround();
         ActualThemeVariantChanged += (_, _) => SyncDrawerPalette();
         SyncDrawerPalette();

@@ -172,7 +172,7 @@ public class SettingsPageStyleGuardTests
             var vm = new SettingsViewModel(new PersistenceService(root), new FakeLibraryService(), new NoOpPlayHistory());
             await vm.LoadAsync();
             var view = new SettingsView { DataContext = vm };
-            var window = new Window { Width = 1100, Height = 900, Content = view };
+            var window = new Window { Width = 1400, Height = 900, Content = view };
             // The accent shades come from the app's theme, which the headless app does not load.
             var hover = Color.Parse("#123456");
             window.Resources["AccentColorBrushDark1"] = new SolidColorBrush(hover);

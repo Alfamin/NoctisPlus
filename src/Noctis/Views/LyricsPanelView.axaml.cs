@@ -538,11 +538,11 @@ public partial class LyricsPanelView : UserControl
         // A wheel is always the reader, also while a glide runs (_isProgrammaticScroll): the
         // glide stops and the list stays where the wheel takes it.
         // Ctrl/⌘+wheel shifted the lyrics (OnLyricsOffsetWheel), it did not scroll.
-        if (e.Handled && SmoothScrollBehavior.HasCommandModifier(e)) return;
+        if (e is { Handled: true } && SmoothScrollBehavior.HasCommandModifier(e)) return;
         // A turn that cannot scroll (past an end) changes nothing, as on the page (LyricsScrollDriver.OnWheel).
         var maxY = Math.Max(0, PanelScrollViewer.Extent.Height - PanelScrollViewer.Viewport.Height);
         var y = PanelScrollViewer.Offset.Y;
-        if (Math.Abs(e.Delta.Y) < 0.01 || maxY <= 0 || (y <= 0 && e.Delta.Y > 0) || (y >= maxY && e.Delta.Y < 0)) return;
+        if (e is not null && (Math.Abs(e.Delta.Y) < 0.01 || maxY <= 0 || (y <= 0 && e.Delta.Y > 0) || (y >= maxY && e.Delta.Y < 0))) return;
         CancelScrollAnimation();
         _followPaused = true;
 
@@ -592,7 +592,6 @@ public partial class LyricsPanelView : UserControl
     /// The sung line clicked changes no line: glide back to it now.</summary>
     private void OnLineClick(object? sender, RoutedEventArgs e)
     {
-        if (!_followPaused) return;
         CancelFollowResumeTimer();
         SetFollowPaused(false);
         if (_vm is { IsSyncTabSelected: true, ScrollLineIndex: >= 0 } vm

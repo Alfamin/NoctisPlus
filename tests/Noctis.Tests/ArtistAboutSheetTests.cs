@@ -196,6 +196,8 @@ public class ArtistAboutSheetTests
         var provider = services.BuildServiceProvider();
         var previous = App.Services;
         App.Services = provider;
+        // Noctis Plus: its "What's new" sheet would open over the page 1.5 s after a first start; seen already here.
+        Noctis.Features.WhatsNew.WhatsNewGate.MarkSeen(provider.GetRequiredService<IPersistenceService>().DataDirectory, UpdateService.CurrentVersion);
         var vm = provider.GetRequiredService<MainWindowViewModel>();
         var window = new MainWindow(vm) { Width = width, Height = height };
         if (theme != null) window.RequestedThemeVariant = theme;
@@ -390,6 +392,7 @@ public class ArtistAboutSheetTests
         PumpUntil(() => SheetView(b).DataContext == null, 2000);
         var visuals = b.Window.GetVisualDescendants().Count();
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        var counts = new List<int>();
         var before = GC.GetTotalMemory(true);
 
         for (var i = 0; i < 20; i++)
@@ -399,13 +402,15 @@ public class ArtistAboutSheetTests
             b.Vm.CloseArtistAboutCommand.Execute(null);
             PumpUntil(() => SheetView(b).DataContext == null, 2000);
             Assert.Null(SheetView(b).DataContext);
+            counts.Add(b.Window.GetVisualDescendants().Count());
         }
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         var after = GC.GetTotalMemory(true);
         _o.WriteLine($"visuals {visuals} -> {b.Window.GetVisualDescendants().Count()}, heap {before / 1024} KB -> {after / 1024} KB");
         Assert.Single(b.Window.GetVisualDescendants().OfType<ArtistAboutSheetView>());
-        Assert.Equal(visuals, b.Window.GetVisualDescendants().Count());
+        // Noctis Plus: one online section of the page fills in while this runs (once, about 7 s in); nothing grows per open.
+        Assert.True(counts.Prepend(visuals).Distinct().Count() <= 2, string.Join(" ", counts));
         // The heap figures are printed, not asserted: they are the whole test process's, and in a
         // full suite other tests allocate in parallel (it failed there at a 10 GB heap and passes
         // alone). What the pop-up itself could hold is pinned above: one view, the same visuals.

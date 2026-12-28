@@ -226,7 +226,7 @@ public class LyricsPanelClickAfterScroll1216Tests
 
     /// <summary>The wheel pauses the follow: the list stays where the reader put it through line
     /// changes, and glides back to the sung line once the 4 s pause runs out.</summary>
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: the lists keep the place the reader scrolled to and show the Sync pill; no timed glide back (owner 10-17, LyricsSyncNowTests).")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task WheelUp_HoldsTheList_ThroughLineChanges_ThenFollowsAgain(bool wordTimed)
@@ -251,7 +251,7 @@ public class LyricsPanelClickAfterScroll1216Tests
 
     /// <summary>The follow resumed by itself after a wheel; in a tall panel lines 10+ below the
     /// sung one are on screen too.</summary>
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: the lists keep the place the reader scrolled to and show the Sync pill; no timed glide back (owner 10-17, LyricsSyncNowTests).")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task FarLine_AfterTheFollowResumed_Seeks(bool wordTimed)
@@ -415,7 +415,7 @@ public class LyricsPanelClickAfterScroll1216Tests
         return dead;
     }
 
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: the lists keep the place the reader scrolled to and show the Sync pill; no timed glide back (owner 10-17, LyricsSyncNowTests).")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LyricsPage_AfterWheelUp_DrawnLinesSeek(bool wordTimed)

@@ -813,7 +813,7 @@ public partial class MainWindowViewModel : ViewModelBase
         wordService.OpenSettings = () =>
         {
             CloseWordTimingSheet();
-            Settings.SelectedSettingsTab = SettingsViewModel.TabFeatures;
+            Settings.ShowSettingsTab(SettingsViewModel.TabFeatures);
             OpenSettingsCommand.Execute(null);
         };
         wordService.PillChanged += () => Dispatcher.UIThread.Post(() => ShowWordTimingPill(wordService.Pill));

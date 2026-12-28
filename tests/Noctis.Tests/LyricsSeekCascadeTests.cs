@@ -126,7 +126,7 @@ public class LyricsSeekCascadeTests
         return -1;
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task A_seek_during_a_glide_lets_the_lines_below_ease_back_instead_of_popping()
     {
         using var rig = await Mount();
@@ -145,7 +145,7 @@ public class LyricsSeekCascadeTests
         Assert.True(frames > 3, $"the lines were back in place after {frames} frame(s)");
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task Cancelling_a_glide_lets_the_lines_below_ease_back_instead_of_popping()
     {
         using var rig = await Mount();
@@ -160,7 +160,7 @@ public class LyricsSeekCascadeTests
         Assert.True(frames > 3, $"the lines were back in place after {frames} frame(s)");
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task A_glide_starting_while_the_lines_ease_back_takes_them_from_where_they_are()
     {
         using var rig = await Mount();

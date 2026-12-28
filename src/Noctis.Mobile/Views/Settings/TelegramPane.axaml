@@ -38,7 +38,7 @@
                       <TextBlock Classes="group-footnote" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
                       <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="2" IsVisible="{Binding IsRunning}" />
                     </StackPanel>
-                    <Button Grid.Column="1" Content="Remove" AutomationProperties.Name="Remove download"
+                    <Button Grid.Column="1" Classes="pill" Content="Remove" AutomationProperties.Name="Remove download"
                             Command="{Binding $parent[ItemsControl].((mvm:FinderDownloadsViewModel)DataContext).RemoveCommand}"
                             CommandParameter="{Binding}" />
                   </Grid>
@@ -46,9 +46,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasEntries}">
-              <Button Name="FinderPause" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
-              <Button Content="Retry failed" Command="{Binding RetryFailedCommand}" IsVisible="{Binding HasFailed}" />
-              <Button Content="Clear" Command="{Binding ClearCommand}" />
+              <Button Name="FinderPause" Classes="pill" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
+              <Button Classes="pill" Content="Retry failed" Command="{Binding RetryFailedCommand}" IsVisible="{Binding HasFailed}" />
+              <Button Classes="pill" Content="Clear" Command="{Binding ClearCommand}" />
             </StackPanel>
             <TextBlock Classes="group-footnote" Text="{Binding ErrorText}" TextWrapping="Wrap" />
           </StackPanel>

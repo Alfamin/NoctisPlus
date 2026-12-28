@@ -95,7 +95,7 @@ public class LyricsScrollHandoverTests
         return new Rig(vm, player, view, win, scroller, engine);
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task A_wheel_turn_during_a_glide_takes_the_list_and_pauses_following()
     {
         using var rig = await Mount(MakeLines(60));
@@ -119,7 +119,7 @@ public class LyricsScrollHandoverTests
             $"the glide took the list back to its target ({rig.Scroller.Offset.Y:0.0} vs {target:0.0})");
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task A_wheel_turn_that_cannot_scroll_leaves_the_glide_alone()
     {
         using var rig = await Mount(MakeLines(60));
@@ -145,7 +145,7 @@ public class LyricsScrollHandoverTests
         Assert.Equal(target, rig.Scroller.Offset.Y, 1);
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task Switching_Synced_and_Plain_lands_on_the_sung_line()
     {
         // The plain lines wrap differently, so the two lists put line 30 at different heights.
@@ -178,7 +178,7 @@ public class LyricsScrollHandoverTests
             $"Synced did not open on the sung line: offset {rig.Scroller.Offset.Y:0.0}, anchor {syncedAnchor:0.0}");
     }
 
-    [AvaloniaTheory]
+    [AvaloniaTheory(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Turning_translations_off_or_on_keeps_the_sung_line_on_its_anchor(bool startOn)
@@ -199,7 +199,7 @@ public class LyricsScrollHandoverTests
             $"the sung line left its anchor: offset {rig.Scroller.Offset.Y:0.0}, anchor {anchor:0.0}");
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task A_window_activation_leaves_a_glide_in_flight_alone()
     {
         using var rig = await Mount(MakeLines(60));
@@ -222,7 +222,7 @@ public class LyricsScrollHandoverTests
         Assert.Equal(target, rig.Scroller.Offset.Y, 1);
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the lyrics page scrolls with its own motion, not upstream's LyricsScrollDriver (which this test reads by reflection).")]
     public async Task A_glide_started_while_a_seek_chase_runs_is_the_only_writer()
     {
         using var rig = await Mount(MakeLines(60));

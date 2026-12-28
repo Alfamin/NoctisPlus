@@ -71,7 +71,7 @@
                                                        IsVisible="{Binding HasDescription}"/>
                                         </StackPanel>
                                         <Panel Grid.Column="1" VerticalAlignment="Center">
-                                            <Button IsVisible="{Binding IsAction}" Classes="pill" FontSize="12" Padding="14,6" Content="Open"
+                                            <Button IsVisible="{Binding IsAction}" Classes="pill" Padding="14,6" Content="Open"
                                                     AutomationProperties.Name="{Binding Label}" Command="{Binding PressCommand}"/>
                                             <controls:LottieToggle IsVisible="{Binding IsBool}" AutomationProperties.Name="{Binding Label}"
                                                                   IsChecked="{Binding BoolValue, Mode=TwoWay}"/>
@@ -2706,7 +2706,8 @@
                  Sidebar, Files); Start page moved up from Sidebar, the taskbar rows in from Appearance. -->
             <TextBlock Classes="section-title" Text="{loc:T Settings.Sub.General.Basics}" Margin="0,2,0,8"/>
             <Border Classes="setting-card group-card">
-                <Border x:Name="OfflineModeRow" Classes="setting-row" BorderThickness="0">
+            <StackPanel>
+                <Border x:Name="OfflineModeRow" Classes="setting-row">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Offline mode" FontSize="15" FontWeight="SemiBold"/>
@@ -2716,9 +2717,6 @@
                     <ToggleSwitch Grid.Column="1" IsChecked="{Binding OfflineMode}" AutomationProperties.Name="Offline mode" VerticalAlignment="Center"/>
                 </Grid>
                 </Border>
-            </Border>
-            <Border Classes="setting-card group-card">
-            <StackPanel>
             <Border Classes="setting-row">
                 <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="*,Auto">
@@ -9786,7 +9784,7 @@
                                                                    IsVisible="{Binding HasDescription}"/>
                                                     </StackPanel>
                                                     <Panel Grid.Column="1" VerticalAlignment="Center">
-                                                        <Button IsVisible="{Binding IsAction}" Classes="pill" FontSize="12" Padding="14,6" Content="Open"
+                                                        <Button IsVisible="{Binding IsAction}" Classes="pill" Padding="14,6" Content="Open"
                                                     AutomationProperties.Name="{Binding Label}" Command="{Binding PressCommand}"/>
                                             <controls:LottieToggle IsVisible="{Binding IsBool}" AutomationProperties.Name="{Binding Label}"
                                                                               IsChecked="{Binding BoolValue, Mode=TwoWay}"/>

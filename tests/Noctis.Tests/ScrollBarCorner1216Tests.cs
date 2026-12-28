@@ -294,7 +294,8 @@ public class ScrollBarCorner1216Tests
         var pills = Directory.EnumerateFiles(views, "*.axaml")
             .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"<\w+:PillDialogHost\b"))
             .Select(f => System.IO.Path.GetFileNameWithoutExtension(f))
-            .Where(n => n != nameof(MainWindow)).ToList();
+            // WhatsNewPanel and WordLyricsPanel (Noctis Plus) are sheets inside the main window, not windows of their own.
+            .Where(n => n is not (nameof(MainWindow) or nameof(WhatsNewPanel) or nameof(WordLyricsPanel))).ToList();
         Assert.True(pills.Count >= 38, $"only {pills.Count} pill pop-ups found");
         var missing = pills.Where(p => !swept.Contains(p)).ToList();
         Assert.True(missing.Count == 0, "not in the sweep: " + string.Join(", ", missing));

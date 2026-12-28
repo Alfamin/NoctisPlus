@@ -122,7 +122,7 @@ public static class RecapStoryBuilder
             var artistKey = key.Length > 0 ? key : null;
             if (artistKey != null) artistFirst.TryAdd(artistKey, local);
             if (local < periodStart) continue;
-            var minutes = e.Skipped ? 0 : WrapStatsBuilder.Heard(track, ran).TotalMinutes;
+            var minutes = e.Skipped ? 0 : WrapStatsBuilder.Heard(track, ran, e.Seconds).TotalMinutes;
             plays.Add(new Play(e, local, track, minutes, artistKey, SongKey(track, e)));
         }
 

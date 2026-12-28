@@ -18,6 +18,8 @@ public partial class ArtistDetailViewModel
     private List<CatalogSearchSong> _catalogTracks = [];
     private List<ArtistCatalogSong> _catalogRows = [];
     private string? _catalogArtistId;
+    /// <summary>Popular songs of an online artist page: the top five (Noctis's own library list shows up to twelve).</summary>
+    private const int CatalogPopularCount = 5;
     public ObservableCollection<ArtistCatalogSong> CatalogPopular { get; } = [];
     public ObservableCollection<ArtistCatalogSong> CatalogSongs { get; } = [];
     public bool HasCatalogSongs => _catalogRows.Count > 0;
@@ -86,7 +88,7 @@ public partial class ArtistDetailViewModel
     {
         var rows = _catalogRows.Where(r => SearchText.Matches(r.Song.Title, _query)).ToList();
         SearchViewModel.Sync(CatalogSongs, rows);
-        SearchViewModel.Sync(CatalogPopular, rows.Take(MaxPopular).ToList());
+        SearchViewModel.Sync(CatalogPopular, rows.Take(CatalogPopularCount).ToList());
         OnPropertyChanged(nameof(ShowNoPopular));
         OnPropertyChanged(nameof(ShowNoAllSongs));
         NotifyStreamToggle(); // owner #100

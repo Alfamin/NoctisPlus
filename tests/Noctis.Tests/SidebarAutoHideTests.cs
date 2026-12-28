@@ -75,6 +75,7 @@ public class SidebarAutoHideTests
             ArtistAboutSheetTests.Pump();
             App.Services = Previous!;
             Provider.Dispose();
+            Noctis.Helpers.AppGlass.Set(false, Avalonia.Media.Colors.Black, Avalonia.Media.Colors.Black); // Noctis Plus: on by default; do not leave it on for the next test
         }
     }
 

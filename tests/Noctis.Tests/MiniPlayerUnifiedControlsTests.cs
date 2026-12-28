@@ -104,7 +104,7 @@ public class MiniPlayerUnifiedControlsTests
         new object[] { "Card", "Classic", 340.0, 432.0 },
         new object[] { "Large", "Classic", 340.0, 520.0 },
         new object[] { "Lyrics", "Classic", 640.0, 412.0 },
-        new object[] { "Pill", "Pill", 380.0, 84.0 },
+        new object[] { "Pill", "Pill", 360.0, 140.0 },
         new object[] { "Sleeve", "Sleeve", 340.0, 344.0 },
     };
 
@@ -239,7 +239,8 @@ public class MiniPlayerUnifiedControlsTests
                 ("NextButton", "mini-next", 34, player.NextCommand),
             };
             // Heart, shuffle and repeat are the "…" menu's top row on every form (owner 12-10).
-            foreach (var name in new[] { "HeartButton" })
+            // Noctis Plus: the Pill keeps its own heart.
+            foreach (var name in prefix == "Pill" ? [] : new[] { "HeartButton" })
                 Assert.Null(win.FindControl<Button>(prefix + name));
             foreach (var (name, cls, size, command) in expected)
             {
@@ -258,7 +259,7 @@ public class MiniPlayerUnifiedControlsTests
             var seek = win.FindControl<Slider>(prefix + "SeekSlider");
             if (prefix == "Pill")
             {
-                Assert.Null(seek);
+                Assert.True(seek!.IsEffectivelyVisible); // Noctis Plus: the Pill has the ring and a seek bar
                 Assert.NotNull(win.FindControl<Avalonia.Controls.Shapes.Arc>("PillProgressRing"));
             }
             else
@@ -278,15 +279,10 @@ public class MiniPlayerUnifiedControlsTests
             Assert.Equal(14, lines[0].FontSize);
             Assert.Equal(12, lines[1].FontSize);
 
-            // Elapsed and time-left labels on both sides of the seek bar (none on the Pill).
+            // Elapsed and time-left labels on both sides of the seek bar (Noctis Plus: on the Pill too).
             var root = FormRoot(win, prefix);
             var times = root.GetVisualDescendants().OfType<TextBlock>()
                 .Where(t => t.Classes.Contains("mini-time") && t.IsEffectivelyVisible).ToList();
-            if (prefix == "Pill")
-            {
-                Assert.Empty(times);
-                return;
-            }
             Assert.Equal(2, times.Count);
             Assert.Equal("0:00", times.Single(t => t.Classes.Contains("mini-elapsed")).Text);
             Assert.Equal("-3:00", times.Single(t => t.Classes.Contains("mini-remaining")).Text);
@@ -348,7 +344,7 @@ public class MiniPlayerUnifiedControlsTests
     [AvaloniaTheory]
     [InlineData("Bar", "Classic", 400.0, 84.0)]
     [InlineData("Large", "Classic", 340.0, 520.0)]
-    [InlineData("Pill", "Pill", 380.0, 84.0)]
+    [InlineData("Pill", "Pill", 360.0, 140.0)]
     public async Task Favourite_FollowsTheTrack_BothWays(string prefix, string style, double w, double h)
     {
         var track = T("Fav");
@@ -380,7 +376,7 @@ public class MiniPlayerUnifiedControlsTests
     [InlineData("Card", "Classic", 340.0, 432.0)]
     [InlineData("Large", "Classic", 340.0, 520.0)]
     [InlineData("Lyrics", "Classic", 640.0, 412.0)]
-    [InlineData("Pill", "Pill", 380.0, 84.0)]
+    [InlineData("Pill", "Pill", 360.0, 140.0)]
     [InlineData("Sleeve", "Sleeve", 340.0, 344.0)]
     public async Task Volume_IsTheMenusSlider_AndNoFormCarriesOne(string prefix, string style, double w, double h)
     {
@@ -421,7 +417,7 @@ public class MiniPlayerUnifiedControlsTests
     [AvaloniaFact]
     public async Task DesignCards_UseTheThemeInk_AndClassicGlassStaysWhite()
     {
-        var (win, vm, player) = await Open("Pill", "Pill", 380, 84);
+        var (win, vm, player) = await Open("Pill", "Pill", 360, 140);
         try
         {
             var pill = win.FindControl<Grid>("PillFormRoot")!;
@@ -642,7 +638,7 @@ public class MiniPlayerUnifiedControlsTests
     [AvaloniaTheory]
     [InlineData("Bar", "Classic", 400.0, 84.0)]
     [InlineData("Card", "Classic", 340.0, 432.0)]
-    [InlineData("Pill", "Pill", 380.0, 84.0)]
+    [InlineData("Pill", "Pill", 360.0, 140.0)]
     [InlineData("Sleeve", "Sleeve", 340.0, 344.0)]
     public async Task RightToLeftTitles_StayInTheirColumn_AndTrimWithAnEllipsis(string prefix, string style, double w, double h)
     {
@@ -941,7 +937,7 @@ public class MiniPlayerUnifiedControlsTests
         foreach (var (prefix, style, w, h) in new[]
                  {
                      ("Bar", "Classic", 400.0, 84.0), ("Card", "Classic", 340.0, 432.0),
-                     ("Large", "Classic", 340.0, 520.0), ("Pill", "Pill", 380.0, 84.0),
+                     ("Large", "Classic", 340.0, 520.0), ("Pill", "Pill", 360.0, 140.0),
                      ("Sleeve", "Sleeve", 340.0, 344.0),
                  })
         {

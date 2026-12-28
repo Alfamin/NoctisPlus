@@ -522,7 +522,7 @@
                     <TextBlock Text="Didn't send, try again" Foreground="#FFB454" FontSize="12" IsVisible="{Binding Player.BotCheckCard.Failed, FallbackValue=False}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                         <Button Name="BotCheckClose" Classes="row" Content="Close" Command="{Binding Player.BotCheckCard.Dismiss}" />
-                        <Button Name="BotCheckConfirm" Content="Confirm" Command="{Binding Player.BotCheckCard.Confirm}"
+                        <Button Name="BotCheckConfirm" Classes="pill-accent" Content="Confirm" Command="{Binding Player.BotCheckCard.Confirm}"
                                 Background="{DynamicResource AccentColorBrush}" Foreground="White" FontWeight="SemiBold"
                                 CornerRadius="999" Padding="22,10" />
                     </StackPanel>

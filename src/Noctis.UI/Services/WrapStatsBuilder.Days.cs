@@ -76,7 +76,7 @@ public static partial class WrapStatsBuilder
             }
             var track = resolver.Resolve(e);
             day.Plays++;
-            day.Minutes += e.Skipped ? 0 : Heard(track, ran).TotalMinutes;
+            day.Minutes += e.Skipped ? 0 : Heard(track, ran, e.Seconds).TotalMinutes;
             day.Hours[local.Hour]++;
             var key = (e.TrackId, e.Title ?? string.Empty, e.Artist ?? string.Empty);
             if (!slot.Entries.TryGetValue(key, out var entry))

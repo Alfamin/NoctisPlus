@@ -106,7 +106,7 @@ public class ArtistPagePolish1207Tests
             }
             // Owner 12-17, design A: ⓘ, Shuffle, Play, the star and the dots on one line, Play (the
             // text colour, its glyph in the page's) in the middle of them.
-            Assert.Equal(new[] { about, shuffle, play, star, dots }, actions.Children.OfType<Button>());
+            Assert.Equal(new[] { about, shuffle, play, star, dots }, actions.Children.OfType<Button>().Where(b => b.Name is not null)); // Plus's online toggle has no name
             foreach (var b in new[] { about, shuffle, star, dots })
                 Assert.Equal(play.Bounds.Center.Y, b.Bounds.Center.Y, 0.5);
             Assert.Equal(actions.Bounds.Width / 2, play.Bounds.Center.X, 0.5);

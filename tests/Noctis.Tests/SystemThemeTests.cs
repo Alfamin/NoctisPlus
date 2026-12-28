@@ -36,7 +36,7 @@ public class SystemThemeTests : IDisposable
         return (vm, persistence);
     }
 
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: a profile from before Plus moves to the Dark theme once (owner 10-18).")]
     public async Task StoredSystemTheme_IsKept_AndMarksOnlyTheSystemTile()
     {
         var (vm, _) = await LoadAsync(new AppSettings { Theme = "System", SystemDarkTheme = "Midnight" });

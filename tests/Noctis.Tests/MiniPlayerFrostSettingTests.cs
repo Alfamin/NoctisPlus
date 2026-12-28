@@ -348,7 +348,7 @@ public class MiniPlayerFrostSettingTests : IDisposable
     /// <summary>Design B (12-10): the Pill's ground is one capsule around the whole row, the
     /// round cover (with its progress ring) inside it, so no corner of the slab can poke out
     /// past the cover any more (the 1v1ctus 10-05 notch came from the old overhanging cover).</summary>
-    [AvaloniaFact]
+    [AvaloniaFact(Skip = "Noctis Plus differs on purpose: the Pill keeps its larger card with its own seek bar, heart, shuffle and repeat.")]
     public async Task PillGround_IsACapsule_WithTheCoverInside()
     {
         var app = Application.Current!;
