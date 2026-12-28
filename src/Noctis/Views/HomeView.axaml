@@ -1019,7 +1019,8 @@
 
             <!-- The sections, top to bottom in the order their ⌄ menus left them
                  (HomeViewModel.SectionOrder; the code-behind stacks them by Tag). -->
-            <StackPanel x:Name="SectionsPanel" Margin="0,8,0,115" Spacing="46">
+            <StackPanel Margin="0,8,0,115" Spacing="46">
+            <StackPanel x:Name="SectionsPanel" Spacing="46">
 
                 <!-- ── Highlights (Home design E): five tall cards. ── -->
                 <StackPanel x:Name="HighlightsSection" Tag="Highlights" IsVisible="{Binding HighlightsSection.IsShown}">
@@ -1811,8 +1812,6 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <ContentControl IsVisible="{Binding ShowWelcomeInline}" Content="{Binding}" ContentTemplate="{StaticResource WelcomeCard}"
-                                HorizontalAlignment="Center" Margin="0,8,0,0" />
                 <!-- ── GitHub #177: From your Last.fm. Mixes of songs already in the library, built
                      from the connected account's charts (HomeViewModel.LastFm.cs); only while an
                      account is connected and Settings › Integrations › Last.fm has it on. ── -->
@@ -1965,6 +1964,10 @@
                     </ItemsControl>
                 </StackPanel>
 
+            </StackPanel>
+            <!-- Plus: under the sections, not one of them (every child of SectionsPanel is stacked by its Tag). -->
+            <ContentControl IsVisible="{Binding ShowWelcomeInline}" Content="{Binding}" ContentTemplate="{StaticResource WelcomeCard}"
+                            HorizontalAlignment="Center" Margin="0,8,0,0" />
             </StackPanel>
             </StackPanel>
         </ScrollViewer>
