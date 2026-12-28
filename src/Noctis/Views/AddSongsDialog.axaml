@@ -66,7 +66,7 @@
         </Style>
 
         <!-- "In playlist": one filled tag size (the picker's state pill). -->
-        <Style Selector="Border.as-tag">
+        <Style Selector="Border.as-tag, Border.as-online-tag">
             <Setter Property="Background" Value="{DynamicResource PillFieldBackgroundPointerOver}" />
             <Setter Property="CornerRadius" Value="999" />
             <Setter Property="Padding" Value="10,3" />
@@ -245,7 +245,7 @@
                                     </Border>
 
                                     <!-- Owner #325: not in the library; it streams or downloads like the import's own. -->
-                                    <Border Grid.Column="2" Classes="as-tag" Margin="0,0,10,0" IsVisible="{Binding ShowOnlineTag}">
+                                    <Border Grid.Column="2" Classes="as-online-tag" Margin="0,0,10,0" IsVisible="{Binding ShowOnlineTag}">
                                         <TextBlock Text="Online" FontSize="10.5" FontWeight="SemiBold" Opacity="0.75" />
                                     </Border>
 

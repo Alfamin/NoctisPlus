@@ -104,6 +104,7 @@ public class ArtistAboutSheetTests
             Window.Close();
             Pump();
             App.Services = PreviousServices!;
+            Noctis.Helpers.AppGlass.Set(false, Colors.Black, Colors.Black); // Noctis Plus: on by default; do not leave it on for the next test
             Provider.Dispose();
         }
     }
