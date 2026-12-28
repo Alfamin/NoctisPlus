@@ -77,8 +77,10 @@ public class WordLyricsBackendTests
     private static async Task Until(Func<bool> condition, Func<string>? diagnostic = null)
     {
         var timer = Stopwatch.StartNew();
-        while (!condition() && timer.Elapsed < TimeSpan.FromSeconds(8)) await Task.Delay(20);
-        Assert.True(condition(), "Synthetic backend did not reach the expected state. " + diagnostic?.Invoke());
+        // A file the worker is still writing is not ready yet; it is not a failure.
+        bool Ready() { try { return condition(); } catch (IOException) { return false; } }
+        while (!Ready() && timer.Elapsed < TimeSpan.FromSeconds(8)) await Task.Delay(20);
+        Assert.True(Ready(), "Synthetic backend did not reach the expected state. " + diagnostic?.Invoke());
     }
     [Fact]
     public void FinishedWordsSuppressStaleAutomaticQueuedPill_ButExplicitRepairRemainsVisible()
