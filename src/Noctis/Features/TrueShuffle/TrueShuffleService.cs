@@ -88,9 +88,10 @@ internal sealed class TrueShuffleService : IDisposable
         Player.ResumeShuffle();
     }
 
-    /// <summary>The running session, to be saved with the queue; null when there is none.</summary>
+    /// <summary>The running session, to be saved with the queue; null when there is none. Owner #326: while another list is
+    /// being put in place, its songs are not marked as the shuffle's yet, and must not be saved as the user's own.</summary>
     internal SavedShuffle? Session() => _roll is not { } roll ? null : new(roll.Mode.ToString(), roll.Scope.ToString(), roll.SkipDisliked,
-        roll.Members?.Select(t => t.Id).ToList(), Manual().Select(t => t.Id).ToList(), roll.Playlist,
+        roll.Members?.Select(t => t.Id).ToList(), (_changingList ? _manualBefore : Manual()).Select(t => t.Id).ToList(), roll.Playlist,
         _preferences?.Repeat ?? Player.RepeatMode, _preferences?.Autoplay ?? Player.AutoplayEnabled);
 
     /// <summary>Owner #305: goes on with the session saved at the last close. The restored queue is kept as it is; more songs are
@@ -101,18 +102,36 @@ internal sealed class TrueShuffleService : IDisposable
             || !Enum.TryParse<ShuffleScope>(saved.Scope, out var scope) || !Enum.IsDefined(scope)) return;
         var members = saved.Members?.Select(resolve).OfType<Track>().ToList();
         if (members is { Count: 0 }) return;
+        var again = false;
         _ownChange = true;
         try
         {
             _preferences = (saved.Repeat, saved.Autoplay);
             Player.RepeatMode = RepeatMode.Off; Player.AutoplayEnabled = false;
-            var manual = saved.Manual.ToHashSet();
+            var manual = SavedHalfWay(saved) ? [] : saved.Manual.ToHashSet();
+            again = manual.Count != saved.Manual.Count;
             _queue.BeginSession(Player.UpNext.Where(t => !manual.Contains(t.Id)));
             _roll = new(mode, scope, saved.SkipDisliked, members, [], 0, new()) { Playlist = saved.Playlist };
             Player.ShuffleMode = ToPlayer(mode);
         }
         finally { _ownChange = false; }
-        Pending = RefillWhenLoadedAsync(_revision);
+        Pending = again ? SelectAsync(ToPlayer(mode), scope) : RefillWhenLoadedAsync(_revision);
+    }
+
+    /// <summary>Owner #326: 2.10.0 could save a whole list the user played as songs they added one by one; those never move, so
+    /// no mode shuffled anything any more. Told by their number and by still being in the list's own order.</summary>
+    private static bool SavedHalfWay(SavedShuffle saved)
+    {
+        if (saved.Members is not { } members || saved.Manual.Count < 50) return false;
+        var place = new Dictionary<Guid, int>();
+        for (var i = 0; i < members.Count; i++) place.TryAdd(members[i], i);
+        var last = -1;
+        foreach (var id in saved.Manual)
+        {
+            if (!place.TryGetValue(id, out var at) || at <= last) return false;
+            last = at;
+        }
+        return true;
     }
 
     private async Task RefillWhenLoadedAsync(int revision) { await _load; if (_enabled && revision == _revision) await RefillAsync(); }
@@ -160,6 +179,7 @@ internal sealed class TrueShuffleService : IDisposable
                 Player.ShuffleMode = mode;
             }
             finally { _ownChange = false; Player.IsShuffleBusy = false; }
+            Player.SaveQueueStateInBackground();
             return Pending = Task.CompletedTask;
         }
         if (!_enabled) { Player.ShuffleMode = PlayerShuffleMode.Off; Player.ShuffleStatus = "Enable True Shuffle in Settings → Features."; return Task.CompletedTask; }
@@ -244,6 +264,7 @@ internal sealed class TrueShuffleService : IDisposable
                 }
                 finally { _ownChange = false; }
                 Stamp("queue applied");
+                Player.SaveQueueStateInBackground(); // owner #326: an app that ends without a clean close keeps the shuffle
                 SaveCycle();
                 return;
             }
@@ -376,7 +397,7 @@ internal sealed class TrueShuffleService : IDisposable
             MarkCurrent();
         }
         finally { _ownChange = false; }
-        if (same) { Player.IsShuffleBusy = false; ScheduleRefill(); }
+        if (same) { Player.IsShuffleBusy = false; Player.SaveQueueStateInBackground(); ScheduleRefill(); }
         else
         {
             // The list the user selected is now explicit native context, including rows above it.

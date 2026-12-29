@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.10.1",
+      "added": [],
+      "fixed": [
+        "Shuffle mixes the whole queue again",
+        "The queue and shuffle mode stay after closing the app"
+      ]
+    },
+    {
       "version": "2.10.0",
       "added": [
         { "icon": "PlaylistsIcon", "title": "Edit imported playlists", "line": "Add or remove any song, also ones you don't have", "top": true },

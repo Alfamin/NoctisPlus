@@ -16,7 +16,10 @@ public class NativeTrueShuffleTests
     private sealed class RestorePersistence : TestPersistenceService, IPersistenceService
     {
         public QueueState? Queue;
+        public readonly List<QueueState> Saves = [];
         Task<QueueState?> IPersistenceService.LoadQueueStateAsync() => Task.FromResult(Queue);
+        Task IPersistenceService.SaveQueueStateAsync(QueueState state) { lock (Saves) Saves.Add(state); return Task.CompletedTask; }
+        public QueueState LastSave() { Thread.Sleep(50); lock (Saves) return Saves[^1]; }
     }
 
     [AvaloniaFact]
@@ -113,6 +116,73 @@ public class NativeTrueShuffleTests
         Pump(service.SelectAsync(PlayerShuffleMode.Off));
         Assert.Equal(RepeatMode.All, player.RepeatMode);     // the user's own setting comes back when the shuffle ends
         player.StopAndClear("test complete");
+    }
+
+    [AvaloniaFact] // Owner #326: the queue was saved half-way through a switch; ended there, the whole list came back as "added by you".
+    public void PlayingAList_WhileShuffled_NeverSavesItsSongsAsTheUsersOwn()
+    {
+        using var rig = new Rig(40); rig.Start(); rig.Choose(PlayerShuffleMode.NoRepeats);
+        rig.Player.AddToQueue(rig.Tracks[30]); var own = rig.Tracks[30].Id;
+        lock (rig.Data.Saves) rig.Data.Saves.Clear();
+        rig.Player.ReplaceQueueAndPlay(rig.Tracks.Skip(5).Take(20).ToList(), 3); rig.Settle(); // another list
+        rig.Player.ReplaceQueueAndPlay(rig.Tracks.ToList(), 8); rig.Settle();                  // the whole library
+        rig.Data.LastSave();
+        lock (rig.Data.Saves)
+        {
+            Assert.NotEmpty(rig.Data.Saves);
+            Assert.All(rig.Data.Saves, s => Assert.All(s.DesktopShuffle!.Manual, id => Assert.Equal(own, id)));
+        }
+    }
+
+    [AvaloniaFact] // Owner #326: an app that ends without a clean close comes back with the shuffle as it was last seen.
+    public void EveryShuffleChange_IsSavedAtOnce()
+    {
+        using var rig = new Rig(40); rig.Start();
+        rig.Choose(PlayerShuffleMode.Discovery); Same("Discovery");
+        rig.Choose(PlayerShuffleMode.EqualChance); Same("EqualChance");
+        rig.Player.ReplaceQueueAndPlay(rig.Tracks.Skip(5).Take(20).ToList(), 3); rig.Settle(); Same("EqualChance");
+        rig.Choose(PlayerShuffleMode.Off);
+        Assert.Null(rig.Data.LastSave().DesktopShuffle);
+        rig.Choose(PlayerShuffleMode.Noctis);
+        Assert.True(rig.Data.LastSave().IsShuffleEnabled);
+
+        void Same(string mode)
+        {
+            var saved = rig.Data.LastSave();
+            Assert.Equal(mode, saved.DesktopShuffle?.Mode);
+            Assert.Equal(rig.Player.UpNext.Select(t => t.Id), saved.UpNextIds);
+        }
+    }
+
+    [AvaloniaFact] // Owner #326: queues 2.10.0 saved that way are put right at the start: shuffled again, the mode kept.
+    public void Restart_WithAWholeListSavedAsTheUsersOwn_ShufflesItAgain()
+    {
+        using var rig = new Rig(120);
+        var ids = rig.Tracks.Select(t => t.Id).ToList();
+        rig.Data.Queue = new QueueState { CurrentTrackId = ids[0], PositionSeconds = 20, UpNextIds = ids.Skip(1).ToList(),
+            DesktopShuffle = new("NoRepeats", "CurrentQueue", false, ids, ids.Skip(1).Take(100).ToList(), null, RepeatMode.Off, true) };
+        Pump(rig.Player.RestoreQueueStateAsync()); rig.Settle();
+        Assert.Equal(PlayerShuffleMode.NoRepeats, rig.Player.ShuffleMode);
+        Assert.Equal(ids[0], rig.Player.CurrentTrack!.Id);
+        Assert.Equal(5, rig.Player.UpNext.Count); // a fresh window of the shuffle, not the 119 in list order
+        Assert.Empty(rig.Service.Session()!.Manual);
+        Assert.Empty(rig.Audio.PlayedPaths);      // nothing starts by itself
+        rig.Choose(PlayerShuffleMode.EqualChance);
+        Assert.Equal(5, rig.Player.UpNext.Count);
+    }
+
+    [AvaloniaFact]
+    public void Restart_KeepsSongsTheUserReallyAdded()
+    {
+        using var rig = new Rig(40);
+        var ids = rig.Tracks.Select(t => t.Id).ToList();
+        var own = new List<Guid> { ids[30], ids[7], ids[12] };
+        rig.Data.Queue = new QueueState { CurrentTrackId = ids[0], UpNextIds = own.Concat(ids.Skip(20).Take(5)).ToList(),
+            DesktopShuffle = new("NoRepeats", "CurrentQueue", false, ids, own, null, RepeatMode.Off, true) };
+        Pump(rig.Player.RestoreQueueStateAsync()); rig.Settle();
+        Assert.Equal(own, rig.Player.UpNext.Take(3).Select(t => t.Id));
+        rig.Choose(PlayerShuffleMode.EqualChance, ShuffleScope.CurrentQueue);
+        Assert.Equal(own, rig.Player.UpNext.Take(3).Select(t => t.Id));
     }
 
     [AvaloniaFact]

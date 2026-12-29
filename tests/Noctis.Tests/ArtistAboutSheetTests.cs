@@ -361,6 +361,7 @@ public class ArtistAboutSheetTests
 
         b.Vm.OpenSettingsCommand.Execute(null);
         PumpFor(400);
+        PumpUntil(() => Named<BlurredBackdrop>(b, "SettingsScrim").Opacity == 1); // the fade takes longer on a slow machine
         Assert.False(b.Vm.IsArtistAboutOpen);
         Assert.True(b.Vm.IsSettingsModalOpen);
         Assert.False(Named<Border>(b, "ArtistAboutOverlay").IsVisible);
