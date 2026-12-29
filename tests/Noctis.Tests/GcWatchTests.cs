@@ -122,13 +122,28 @@ public class GcWatchTests
         return null;
     }
 
+    /// <summary>The runtime's event session starts in its own time (0.3 s was not enough on a busy GitHub machine):
+    /// collect until one is logged, then start with an empty log.</summary>
+    private static async Task SessionStarted(ConcurrentQueue<string> lines)
+    {
+        var deadline = Environment.TickCount64 + 15_000;
+        do
+        {
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            await Task.Delay(200);
+        }
+        while (lines.IsEmpty && Environment.TickCount64 < deadline);
+        await Task.Delay(200);
+        lines.Clear();
+    }
+
     [Fact]
     public async Task ARealBlockingCollection_IsLogged_WithItsReasonAndCaller()
     {
         var lines = new ConcurrentQueue<string>();
         using var watch = new GcWatch(lines.Enqueue);
         watch.Watch(true);
-        await Task.Delay(300); // the runtime's event session starts
+        await SessionStarted(lines);
 
         GcWatch.Asking("Test.Blocking");
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
@@ -146,7 +161,7 @@ public class GcWatchTests
         var lines = new ConcurrentQueue<string>();
         using var watch = new GcWatch(lines.Enqueue);
         watch.Watch(true);
-        await Task.Delay(300);
+        await SessionStarted(lines);
 
         GcWatch.Asking("Test.Once");
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
